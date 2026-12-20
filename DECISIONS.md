@@ -109,6 +109,22 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **Arquivar um exercício** faz-se no detalhe do exercício, com confirmação. Nenhuma tarefa anterior tinha posto este botão na app. O exercício deixa de aparecer na biblioteca e na escolha de exercícios, e o histórico mantém-se.
 - **`exerciseHistory` só conta treinos terminados.** O treino em curso fica de fora. O resumo do fim do treino passou a usar esta função, em vez de uma consulta igual escrita à parte.
 
+## Tarefa 11: Peso corporal, definições e ranks
+
+- **Contas dos ranks numa função pura.** `buildRanksView` faz as contas, e `computeRanks(db)` só junta os dados: o último peso corporal, `sex` e as séries de cada exercício com rank. `computeRanks` aceita um segundo argumento opcional, `{ excludeWorkoutId }`, que o resumo usa para calcular os ranks "antes" deste treino.
+- **Falta de dados:** sem peso corporal, a resposta é `missing_bodyweight`, mesmo que também falte `sex`. Os dois estados vazios têm o botão "Abrir definições".
+- **Exercícios sem dados** têm `e1rm: null` e ficam no nível "Sem rank". Mostram a partir de quantos kg de 1RM se chega a Bronze.
+- **Contam todos os exercícios ligados ao mesmo rank**, incluindo os arquivados (o histórico mantém-se).
+- **Subidas de rank no resumo:** calculadas ao terminar o treino, comparando sem e com esse treino. A geral aparece primeiro, depois os exercícios. Contam também as passagens de "Sem rank" para Bronze.
+- **Definições** (`app/settings.tsx`) abrem-se com o botão "Definições", ao lado do título do Início e dos Ranks (as quatro abas do plano mantêm-se). Têm três secções:
+  - peso corporal: regista o de hoje (data de Lisboa) e mostra os últimos 10 registos;
+  - tabela dos ranks: "Homens" ou "Mulheres";
+  - descanso por defeito: de 0 a 10 min, em passos de 15 s.
+  A cópia de segurança junta-se na Tarefa 12.
+- **Peso corporal fora de 20–400 kg:** o repositório lança `RangeError` e o ecrã mostra uma mensagem.
+- **Rank no detalhe do exercício:** num exercício ligado a um rank aparece "Rank de Supino: Ouro", quando há peso corporal e tabela.
+- **Os nomes dos cinco exercícios com rank** passaram para o domínio (`RANKED_NAMES`, em `standards.ts`). `RANKED_LABELS`, da interface, aponta para eles.
+
 ## Correção: `expo-sqlite` na web
 
 - **O `expo start` falhava no bundle web** com `Unable to resolve "./wa-sqlite/wa-sqlite.wasm"`. O Android não era afetado. Para funcionar na web, o `expo-sqlite` precisa da configuração de Metro da [documentação do SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#web-setup). O novo `metro.config.js` faz duas coisas: aceita ficheiros `.wasm` como assets e envia os cabeçalhos `Cross-Origin-Embedder-Policy: credentialless` e `Cross-Origin-Opener-Policy: same-origin`, de que o `SharedArrayBuffer` precisa.

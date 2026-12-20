@@ -3,6 +3,15 @@ export type RankedKey = 'bench' | 'squat' | 'deadlift' | 'ohp' | 'row';
 
 export const RANKED_KEYS: RankedKey[] = ['bench', 'squat', 'deadlift', 'ohp', 'row'];
 
+/** How each ranked lift is called in the app. */
+export const RANKED_NAMES: Record<RankedKey, string> = {
+  bench: 'Supino',
+  squat: 'Agachamento',
+  deadlift: 'Peso morto',
+  ohp: 'Press militar',
+  row: 'Remada com barra',
+};
+
 /**
  * Bodyweight multiples applied to the best e1RM, one per level:
  * [Bronze, Prata, Ouro, Platina, Diamante].

@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Db } from '@/db/Db';
 import * as repo from '@/db/repos/workouts';
 import type { ActiveWorkout, WorkoutSummary } from '@/db/repos/workouts';
+import { computeRanks, rankUps, type RankUp } from '@/domain/rankView';
 import * as rest from '@/services/restTimer';
 
 type Previous = { weightKg: number; reps: number }[];
@@ -14,6 +15,8 @@ export type ActiveWorkoutState = {
   previous: Record<string, Previous>;
   /** Summary of the workout just finished, for the end-of-workout screen. */
   lastSummary: WorkoutSummary | null;
+  /** Ranks that went up with the workout just finished (overall first). */
+  lastRankUps: RankUp[];
   /** When the rest in progress ends (ms since epoch); null when not resting. */
   restEndsAt: number | null;
   load(): Promise<void>;
@@ -78,6 +81,7 @@ export function createActiveWorkoutStore(
       workout: null,
       previous: {},
       lastSummary: null,
+      lastRankUps: [],
       restEndsAt: null,
 
       async load() {
@@ -124,7 +128,10 @@ export function createActiveWorkoutStore(
         if (!workout) throw new Error('no_active_workout');
         const summary = await repo.finishWorkout(db, workout.id, now());
         await rest.cancelRest(db);
-        set({ workout: null, previous: {}, lastSummary: summary, restEndsAt: null });
+        const ups = summary
+          ? rankUps(await computeRanks(db, { excludeWorkoutId: workout.id }), await computeRanks(db))
+          : [];
+        set({ workout: null, previous: {}, lastSummary: summary, lastRankUps: ups, restEndsAt: null });
         return summary;
       },
 

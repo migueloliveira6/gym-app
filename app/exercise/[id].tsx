@@ -7,7 +7,9 @@ import { archiveExercise, getExercise, type Exercise } from '@/db/repos/exercise
 import { bestE1rmBySession, exerciseHistory, exerciseSessions, type ExerciseSession } from '@/db/repos/history';
 import { formatLisbonDate, formatShortDay } from '@/domain/dates';
 import { formatKg } from '@/domain/format';
+import { computeRanks } from '@/domain/rankView';
 import { bestMarks, type BestMarks } from '@/domain/records';
+import { RANKED_NAMES } from '@/domain/standards';
 import { Button } from '@/ui/controls';
 import { equipmentLabel, muscleLabel } from '@/ui/labels';
 import { LineChart } from '@/ui/LineChart';
@@ -18,6 +20,8 @@ type Data = {
   marks: BestMarks;
   chart: { date: string; e1rm: number }[];
   sessions: ExerciseSession[];
+  /** "Rank de Supino: Ouro" for an exercise linked to a ranked lift, when ranks can be computed. */
+  rank: string | null;
 };
 
 /** One exercise: best marks with their dates, e1RM over time, and past sessions. */
@@ -29,12 +33,18 @@ export default function ExerciseDetailScreen() {
   const reload = useCallback(async () => {
     const exercise = await getExercise(db, id);
     if (!exercise) return setData(null);
-    const [sets, chart, sessions] = await Promise.all([
+    const [sets, chart, sessions, ranks] = await Promise.all([
       exerciseHistory(db, id),
       bestE1rmBySession(db, id),
       exerciseSessions(db, id),
+      exercise.rankedKey ? computeRanks(db) : null,
     ]);
-    setData({ exercise, marks: bestMarks(sets), chart, sessions });
+    let rank: string | null = null;
+    if (exercise.rankedKey && ranks?.status === 'ok') {
+      const lift = ranks.lifts.find((l) => l.key === exercise.rankedKey);
+      if (lift) rank = `Rank de ${RANKED_NAMES[lift.key]}: ${lift.level.name}`;
+    }
+    setData({ exercise, marks: bestMarks(sets), chart, sessions, rank });
   }, [db, id]);
 
   useFocusEffect(
@@ -52,7 +62,7 @@ export default function ExerciseDetailScreen() {
     );
   }
 
-  const { exercise, marks, chart, sessions } = data;
+  const { exercise, marks, chart, sessions, rank } = data;
   const subtitle = [muscleLabel(exercise.muscleGroup), exercise.equipment && equipmentLabel(exercise.equipment)]
     .filter(Boolean)
     .join(' · ');
@@ -84,6 +94,7 @@ export default function ExerciseDetailScreen() {
         {subtitle}
         {exercise.archived ? '  ·  Arquivado' : ''}
       </Text>
+      {rank && <Text style={styles.rank}>{rank}</Text>}
 
       {sessions.length === 0 ? (
         <Text style={styles.muted}>Ainda não fizeste este exercício.</Text>
@@ -161,6 +172,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl * 2 },
   title: { color: colors.text, fontSize: 24, fontWeight: '700' },
   muted: { color: colors.textMuted, fontSize: 14 },
+  rank: { color: colors.accent, fontSize: 15, fontWeight: '600' },
   section: { color: colors.text, fontSize: 19, fontWeight: '600', marginTop: spacing.sm },
   marks: { flexDirection: 'row', gap: spacing.sm },
   mark: { flex: 1, backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, gap: 2 },

@@ -1,5 +1,6 @@
 import type { Db } from '@/db/Db';
 import { seedExercises, type SeedExercise } from '@/db/repos/exercises';
+import { addExercise, addSet, completeSet, finishWorkout, startWorkout } from '@/db/repos/workouts';
 
 import { createMemoryDb } from './memoryDb';
 
@@ -24,4 +25,26 @@ export async function createSeededDb(): Promise<Db> {
   const db = await createMemoryDb();
   await seedExercises(db, SMALL_SEED);
   return db;
+}
+
+type LoggedSet = [weightKg: number, reps: number, opts?: { warmup?: boolean }];
+
+/** Logs and finishes a workout started at `startedAt` (ISO): one block per entry, sets 1 minute apart. */
+export async function logWorkout(
+  db: Db,
+  startedAt: string,
+  blocks: [exerciseId: string, sets: LoggedSet[]][],
+  name?: string,
+): Promise<string> {
+  const id = await startWorkout(db, { name, now: startedAt });
+  let minute = 0;
+  for (const [exerciseId, sets] of blocks) {
+    const weId = await addExercise(db, id, exerciseId);
+    for (const [weightKg, reps, opts] of sets) {
+      const setId = await addSet(db, weId, { weightKg, reps, isWarmup: opts?.warmup ?? false });
+      await completeSet(db, setId, new Date(Date.parse(startedAt) + ++minute * 60_000).toISOString());
+    }
+  }
+  await finishWorkout(db, id, new Date(Date.parse(startedAt) + 3_600_000).toISOString());
+  return id;
 }

@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 
 import type { Db } from '@/db/Db';
+import { deleteSetting, getSetting, setSetting } from '@/db/repos/settings';
 
 /**
  * Rest timer between sets. The end time (ms since epoch) is stored in `settings.rest_ends_at`, never
@@ -23,7 +24,7 @@ export function remainingSeconds(endsAt: number, now: number): number {
 export async function startRest(db: Db, seconds: number, now: number = Date.now()): Promise<number> {
   if (!(seconds > 0) || !Number.isFinite(seconds)) throw new Error('invalid_rest');
   const endsAt = now + Math.round(seconds * 1000);
-  await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [ENDS_AT_KEY, String(endsAt)]);
+  await setSetting(db, ENDS_AT_KEY, String(endsAt));
   await quietly(async () => {
     await Notifications.cancelAllScheduledNotificationsAsync(); // the app only schedules rest notifications
     await Notifications.scheduleNotificationAsync({
@@ -36,25 +37,31 @@ export async function startRest(db: Db, seconds: number, now: number = Date.now(
 
 /** Stops the rest: no notification, nothing saved. */
 export async function cancelRest(db: Db): Promise<void> {
-  await db.run('DELETE FROM settings WHERE key = ?', [ENDS_AT_KEY]);
+  await deleteSetting(db, ENDS_AT_KEY);
   await quietly(() => Notifications.cancelAllScheduledNotificationsAsync());
 }
 
 /** The end of the rest in progress, or null if there is none or it is over. */
 export async function restoreRest(db: Db, now: number = Date.now()): Promise<number | null> {
-  const row = await db.get<{ value: string }>('SELECT value FROM settings WHERE key = ?', [ENDS_AT_KEY]);
-  if (!row) return null;
-  const endsAt = Number(row.value);
+  const value = await getSetting(db, ENDS_AT_KEY);
+  if (value === null) return null;
+  const endsAt = Number(value);
   if (Number.isFinite(endsAt) && endsAt > now) return endsAt;
-  await db.run('DELETE FROM settings WHERE key = ?', [ENDS_AT_KEY]);
+  await deleteSetting(db, ENDS_AT_KEY);
   return null;
 }
 
 /** The rest used when a workout has no routine: `settings.rest_default_seconds`, else 90 s. */
 export async function getDefaultRestSeconds(db: Db): Promise<number> {
-  const row = await db.get<{ value: string }>('SELECT value FROM settings WHERE key = ?', [DEFAULT_KEY]);
-  const seconds = Number(row?.value);
-  return row && Number.isInteger(seconds) && seconds >= 0 ? seconds : DEFAULT_REST_SECONDS;
+  const value = await getSetting(db, DEFAULT_KEY);
+  const seconds = Number(value);
+  return value !== null && Number.isInteger(seconds) && seconds >= 0 ? seconds : DEFAULT_REST_SECONDS;
+}
+
+/** Saves the default rest (whole seconds, 0 to 3600; 0 means no rest). */
+export async function setDefaultRestSeconds(db: Db, seconds: number): Promise<void> {
+  if (!Number.isInteger(seconds) || seconds < 0 || seconds > 3600) throw new Error('invalid_rest');
+  await setSetting(db, DEFAULT_KEY, String(seconds));
 }
 
 /**

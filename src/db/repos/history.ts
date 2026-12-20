@@ -1,5 +1,6 @@
 import { toLisbonDate } from '@/domain/dates';
 import { estimateE1rm } from '@/domain/e1rm';
+import type { RankedKey } from '@/domain/standards';
 import type { PerformedSet } from '@/domain/types';
 import { isValidSet, totalVolume } from '@/domain/volume';
 
@@ -204,6 +205,28 @@ async function exerciseSetRows(db: Db, exerciseId: string): Promise<ExerciseSetR
      ORDER BY w.started_at, we.position, s.position`,
     [exerciseId],
   );
+}
+
+/**
+ * Sets of finished workouts, grouped by the ranked lift their exercise counts for (every exercise
+ * linked to the key, archived ones included). Optionally leaves one workout out.
+ */
+export async function setsByRankedKey(
+  db: Db,
+  opts: { excludeWorkoutId?: string } = {},
+): Promise<Partial<Record<RankedKey, PerformedSet[]>>> {
+  const rows = await db.all<SetRow & { ranked_key: RankedKey }>(
+    `SELECT s.*, e.ranked_key
+     FROM sets s
+     JOIN workout_exercises we ON we.id = s.workout_exercise_id
+     JOIN workouts w ON w.id = we.workout_id
+     JOIN exercises e ON e.id = we.exercise_id
+     WHERE e.ranked_key IS NOT NULL AND w.ended_at IS NOT NULL AND w.id <> ?`,
+    [opts.excludeWorkoutId ?? ''],
+  );
+  const byKey: Partial<Record<RankedKey, PerformedSet[]>> = {};
+  for (const r of rows) (byKey[r.ranked_key] ??= []).push(toPerformed(toHistorySet(r)));
+  return byKey;
 }
 
 /** The exercise's sets in finished workouts, in the order they were done (input to findRecords). */

@@ -9,6 +9,7 @@ import { prepareRestNotifications } from '@/services/restTimer';
 import { useActiveWorkout, useActiveWorkoutStore } from '@/state/useActiveWorkout';
 import { Button } from '@/ui/controls';
 import { Screen } from '@/ui/Screen';
+import { SettingsButton } from '@/ui/SettingsButton';
 import { colors, spacing, touchTarget } from '@/ui/theme';
 
 const openWorkout = (id: string) => router.push({ pathname: '/workout/[id]', params: { id } });
@@ -40,7 +41,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <Screen title="Início">
+    <Screen title="Início" action={<SettingsButton />}>
       {active ? <ResumeBanner workout={active} /> : <Button label="Treino vazio" onPress={() => start()} />}
       <View style={styles.sectionHeader}>
         <Text style={styles.section}>Rotinas</Text>

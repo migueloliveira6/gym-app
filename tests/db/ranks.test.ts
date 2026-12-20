@@ -1,0 +1,172 @@
+import type { Db } from '@/db/Db';
+import { latestBodyweight, listBodyweight, setBodyweight } from '@/db/repos/bodyweight';
+import { createExercise } from '@/db/repos/exercises';
+import { getSetting, setSetting } from '@/db/repos/settings';
+import { computeRanks, rankUps, type RanksView } from '@/domain/rankView';
+
+import { BENCH, createSeededDb, FLYES, logWorkout, SQUAT } from '../helpers/fixtures';
+
+let db: Db;
+beforeEach(async () => {
+  db = await createSeededDb();
+});
+
+async function ready(sex: 'male' | 'female' = 'male', kg = 80) {
+  await setBodyweight(db, '2026-06-01', kg);
+  await setSetting(db, 'sex', sex);
+}
+
+const lift = (view: RanksView, key: string) => (view.status === 'ok' ? view.lifts.find((l) => l.key === key) : undefined);
+
+describe('settings', () => {
+  test('a missing key reads as null; setting it twice keeps the last value', async () => {
+    expect(await getSetting(db, 'sex')).toBeNull();
+    await setSetting(db, 'sex', 'male');
+    await setSetting(db, 'sex', 'female');
+    expect(await getSetting(db, 'sex')).toBe('female');
+  });
+});
+
+describe('bodyweight', () => {
+  test('a second entry on the same day replaces the first', async () => {
+    await setBodyweight(db, '2026-06-01', 80);
+    await setBodyweight(db, '2026-06-01', 81.5);
+    expect(await latestBodyweight(db)).toBe(81.5);
+    expect(await listBodyweight(db)).toEqual([{ date: '2026-06-01', kg: 81.5 }]);
+  });
+
+  test('the latest is the most recent date', async () => {
+    await setBodyweight(db, '2026-06-10', 79);
+    await setBodyweight(db, '2026-06-01', 82);
+    expect(await latestBodyweight(db)).toBe(79);
+    expect((await listBodyweight(db)).map((e) => e.date)).toEqual(['2026-06-10', '2026-06-01']);
+  });
+
+  test.each([19.9, 400.1, 0, Number.NaN])('%p kg is refused with a RangeError', async (kg) => {
+    await expect(setBodyweight(db, '2026-06-01', kg)).rejects.toThrow(RangeError);
+    expect(await latestBodyweight(db)).toBeNull();
+  });
+
+  test('20 and 400 kg are allowed', async () => {
+    await setBodyweight(db, '2026-06-01', 20);
+    await setBodyweight(db, '2026-06-02', 400);
+    expect(await latestBodyweight(db)).toBe(400);
+  });
+
+  test('none yet: null', async () => {
+    expect(await latestBodyweight(db)).toBeNull();
+  });
+});
+
+describe('computeRanks', () => {
+  test('bench 100 × 1 at 80 kg (male) scores 3, and the overall rank is Ouro', async () => {
+    await ready();
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[100, 1]]]]);
+    const view = await computeRanks(db);
+
+    expect(view.status).toBe('ok');
+    expect(lift(view, 'bench')).toMatchObject({ name: 'Supino', e1rm: 100, ratio: 1.25, score: 3, level: { name: 'Ouro' } });
+    expect(view.status === 'ok' && view.overall).toMatchObject({ level: 3, name: 'Ouro' });
+  });
+
+  test('without bodyweight: missing_bodyweight', async () => {
+    await setSetting(db, 'sex', 'male');
+    expect(await computeRanks(db)).toEqual({ status: 'missing_bodyweight' });
+  });
+
+  test('without sex: missing_sex', async () => {
+    await setBodyweight(db, '2026-06-01', 80);
+    expect(await computeRanks(db)).toEqual({ status: 'missing_sex' });
+  });
+
+  test('lifts with no data have e1rm null and stay out of the overall mean', async () => {
+    await ready();
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[100, 1]]]]);
+    const view = await computeRanks(db);
+
+    expect(lift(view, 'squat')).toMatchObject({ e1rm: null, ratio: null, score: 0, level: { level: 0 } });
+    expect(lift(view, 'squat')?.nextTargetKg).toBe(60); // Bronze: 0.75 × 80
+    expect(view.status === 'ok' && view.overall.level).toBe(3); // only the bench counts
+  });
+
+  test('with no data at all the overall rank is Sem rank', async () => {
+    await ready();
+    const view = await computeRanks(db);
+    expect(view.status === 'ok' && view.overall).toMatchObject({ level: 0, name: 'Sem rank' });
+  });
+
+  test('warm-ups and sets over 12 reps do not count', async () => {
+    await ready();
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[150, 1, { warmup: true }], [60, 15], [60, 5]]]]);
+    expect(lift(await computeRanks(db), 'bench')?.e1rm).toBe(70);
+  });
+
+  test('a custom exercise linked to squat counts for the squat, best of all linked', async () => {
+    await ready();
+    const custom = await createExercise(db, { name: 'Agachamento no Smith', muscleGroup: 'quadriceps', rankedKey: 'squat' });
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[SQUAT, [[100, 5]]], [custom.id, [[140, 1]]]]);
+    expect(lift(await computeRanks(db), 'squat')?.e1rm).toBe(140);
+  });
+
+  test('exercises not linked to a rank do not count', async () => {
+    await ready();
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[FLYES, [[40, 10]]]]);
+    const view = await computeRanks(db);
+    expect(view.status === 'ok' && view.lifts.every((l) => l.e1rm === null)).toBe(true);
+  });
+
+  test('changing sex changes the score', async () => {
+    await ready('male');
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[100, 1]]]]);
+    const male = lift(await computeRanks(db), 'bench')!.score;
+    await setSetting(db, 'sex', 'female');
+    const female = lift(await computeRanks(db), 'bench')!.score;
+    expect(male).toBe(3);
+    expect(female).toBe(4.5); // ratio 1.25 between 1.00 (Platina) and 1.50 (Diamante)
+  });
+
+  test('uses the latest bodyweight', async () => {
+    await ready('male', 80);
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[100, 1]]]]);
+    await setBodyweight(db, '2026-06-15', 100);
+    expect(lift(await computeRanks(db), 'bench')?.ratio).toBe(1);
+  });
+
+  test('excludeWorkoutId leaves one workout out (ranks before it)', async () => {
+    await ready();
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[60, 1]]]]);
+    const later = await logWorkout(db, '2026-06-08T10:00:00Z', [[BENCH, [[100, 1]]]]);
+    expect(lift(await computeRanks(db, { excludeWorkoutId: later }), 'bench')?.e1rm).toBe(60);
+  });
+});
+
+describe('rankUps', () => {
+  test('returns only the levels that went up, overall first', async () => {
+    await ready();
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[60, 1]]], [SQUAT, [[100, 1]]]]);
+    const before = await computeRanks(db);
+    const after = await logWorkout(db, '2026-06-08T10:00:00Z', [[BENCH, [[100, 1]]], [SQUAT, [[90, 1]]]]).then(() =>
+      computeRanks(db),
+    );
+
+    // bench 0.75 → 1.25 (Prata → Ouro); squat best stays 100; overall (2+2.0)/2 → (3+2.0)/2: 2 → 2
+    expect(rankUps(before, after)).toEqual([{ key: 'bench', from: 2, to: 3 }]);
+  });
+
+  test('includes the overall rank when it goes up', () => {
+    const view = (overall: number, bench: number): RanksView => ({
+      status: 'ok',
+      overall: { level: overall as 0, name: '', progress: 0 },
+      lifts: [{ key: 'bench', name: 'Supino', e1rm: 1, ratio: 1, score: bench, level: { level: bench as 0, name: '', progress: 0 }, nextTargetKg: 1 }],
+    });
+    expect(rankUps(view(1, 1), view(2, 2))).toEqual([
+      { key: 'overall', from: 1, to: 2 },
+      { key: 'bench', from: 1, to: 2 },
+    ]);
+    expect(rankUps(view(2, 2), view(1, 1))).toEqual([]);
+  });
+
+  test('nothing to compare when either view is missing data', () => {
+    expect(rankUps({ status: 'missing_sex' }, { status: 'missing_sex' })).toEqual([]);
+  });
+});

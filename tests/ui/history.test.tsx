@@ -4,7 +4,9 @@ import { Alert, type AlertButton } from 'react-native';
 
 import type { Db } from '@/db/Db';
 import { DbProvider } from '@/db/DbContext';
+import { setBodyweight } from '@/db/repos/bodyweight';
 import { listExercises } from '@/db/repos/exercises';
+import { setSetting } from '@/db/repos/settings';
 import { getWorkoutDetail, listWorkouts } from '@/db/repos/history';
 import { addExercise, addSet, completeSet, finishWorkout, startWorkout } from '@/db/repos/workouts';
 
@@ -115,6 +117,15 @@ describe('exercise detail', () => {
     expect(screen.getAllByText('8 jun 2026').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Gráfico do 1RM estimado, 2 sessões')).toBeTruthy();
     expect(screen.getByText('80 × 5, 80 × 5')).toBeTruthy();
+  });
+
+  test('a ranked exercise shows its rank', async () => {
+    const db = await createSeededDb();
+    await setBodyweight(db, '2026-06-01', 80);
+    await setSetting(db, 'sex', 'male');
+    await logWorkout(db, '2026-06-01T10:00:00Z', 'Push A', BENCH, [[100, 1]]);
+    await render(db, `/exercise/${BENCH}`);
+    expect(await screen.findByText('Rank de Supino: Ouro')).toBeTruthy();
   });
 
   test('an exercise never done says so', async () => {

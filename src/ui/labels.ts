@@ -1,4 +1,4 @@
-import type { RankedKey } from '@/domain/standards';
+import { RANKED_NAMES, type RankedKey } from '@/domain/standards';
 
 /** Portuguese labels for the muscle groups used by the bundled exercise database. */
 export const MUSCLE_LABELS: Record<string, string> = {
@@ -37,13 +37,7 @@ export const EQUIPMENT_LABELS: Record<string, string> = {
   other: 'Outro',
 };
 
-export const RANKED_LABELS: Record<RankedKey, string> = {
-  bench: 'Supino',
-  squat: 'Agachamento',
-  deadlift: 'Peso morto',
-  ohp: 'Press militar',
-  row: 'Remada com barra',
-};
+export const RANKED_LABELS: Record<RankedKey, string> = RANKED_NAMES;
 
 export const muscleLabel = (key: string) => MUSCLE_LABELS[key] ?? key;
 export const equipmentLabel = (key: string) => EQUIPMENT_LABELS[key] ?? key;

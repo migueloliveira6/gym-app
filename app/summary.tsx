@@ -4,6 +4,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { WorkoutRecord } from '@/db/repos/workouts';
 import { estimateE1rm } from '@/domain/e1rm';
 import { formatDuration, formatKg } from '@/domain/format';
+import type { RankUp } from '@/domain/rankView';
+import { LEVEL_NAMES } from '@/domain/ranks';
+import { RANKED_NAMES } from '@/domain/standards';
 import { useActiveWorkout } from '@/state/useActiveWorkout';
 import { Button } from '@/ui/controls';
 import { Screen } from '@/ui/Screen';
@@ -12,6 +15,7 @@ import { colors, spacing, tabularNums } from '@/ui/theme';
 /** End-of-workout summary, shown right after finishing. */
 export default function SummaryScreen() {
   const summary = useActiveWorkout((s) => s.lastSummary);
+  const ups = useActiveWorkout((s) => s.lastRankUps);
   const home = () => router.replace('/');
 
   if (!summary) {
@@ -40,6 +44,15 @@ export default function SummaryScreen() {
         summary.records.map((r) => <RecordLine key={`${r.setId}-${r.kind}`} record={r} />)
       )}
 
+      {ups.length > 0 && (
+        <>
+          <Text style={styles.section}>Subidas de rank</Text>
+          {ups.map((up) => (
+            <RankUpLine key={up.key} up={up} />
+          ))}
+        </>
+      )}
+
       <View style={styles.spacer} />
       <Button label="Voltar ao início" onPress={home} />
     </Screen>
@@ -51,6 +64,15 @@ function Stat({ label, value }: { label: string; value: string }) {
     <View style={styles.stat}>
       <Text style={[styles.statValue, tabularNums]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function RankUpLine({ up }: { up: RankUp }) {
+  const name = up.key === 'overall' ? 'Geral' : RANKED_NAMES[up.key];
+  return (
+    <View style={styles.record}>
+      <Text style={styles.recordWhat}>{`${name}: ${LEVEL_NAMES[up.from]} → ${LEVEL_NAMES[up.to]}`}</Text>
     </View>
   );
 }
