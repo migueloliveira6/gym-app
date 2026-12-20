@@ -84,6 +84,11 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **O store relê o treino da base de dados depois de cada gravação** (em vez de alterar o estado à mão), e publica tudo numa só atualização. Assim o que se vê é sempre o que está gravado. Se a gravação falha, o store fica como estava.
 - **Limitação conhecida:** `lastPerformance` só devolve séries válidas, como o plano pede, e uma série válida tem peso maior que 0. Por isso os exercícios de peso corporal não mostram "Anterior".
 
+## Correção: `expo-sqlite` na web
+
+- **O `expo start` falhava no bundle web** com `Unable to resolve "./wa-sqlite/wa-sqlite.wasm"`. O Android não era afetado. Para funcionar na web, o `expo-sqlite` precisa da configuração de Metro da [documentação do SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#web-setup). O novo `metro.config.js` faz duas coisas: aceita ficheiros `.wasm` como assets e envia os cabeçalhos `Cross-Origin-Embedder-Policy: credentialless` e `Cross-Origin-Opener-Policy: same-origin`, de que o `SharedArrayBuffer` precisa.
+- **Para a Tarefa 14:** quando a versão web for publicada (por exemplo, na Vercel), o servidor tem de enviar estes mesmos dois cabeçalhos.
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
