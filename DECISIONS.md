@@ -20,6 +20,12 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **O primeiro e1RM de sempre também não é PR.** O plano diz que a primeira série válida não é PR. Se essa série tiver mais de 12 reps (sem e1RM), a primeira série seguinte com e1RM também não conta como PR de e1RM, pela mesma razão: não há nada anterior para bater.
 - **Uma série com mais de 12 reps pode ser PR de peso máximo**, só não de e1RM.
 
+## Tarefa 3: Ranks
+
+- **`nextThresholdKg` arredonda para cima a 0,1 kg** (ex.: 0,35 × 82,5 = 28,875 → 28,9), para que atingir o valor mostrado suba mesmo de nível. Antes de arredondar, descarta o ruído de vírgula flutuante abaixo de 0,001 kg (0,35 × 80 dá 28,000000000000004 e tem de mostrar 28).
+- **`liftScore` lança `RangeError`** para peso corporal 0, negativo ou `NaN` (o plano só pede o 0).
+- `Sex`, `RankedKey` e a lista `RANKED_KEYS` vivem em `standards.ts`; `LevelInfo` e `LEVEL_NAMES` em `ranks.ts`.
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
