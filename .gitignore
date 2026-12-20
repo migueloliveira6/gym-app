@@ -44,3 +44,5 @@ example
 
 # plan workspace
 .superpowers/
+.vercel
+.env*
