@@ -3,15 +3,8 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 
-// expo-sqlite on web (https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#web-setup):
-// its worker imports a .wasm file, and it needs SharedArrayBuffer, which needs COEP/COOP headers.
+// The web app's database is sql.js (src/db/openAppDb.web.ts), which loads its SQLite engine from a
+// .wasm file imported as an asset. No special headers are needed (unlike expo-sqlite on the web).
 config.resolver.assetExts.push('wasm');
-config.server.enhanceMiddleware = (middleware) => {
-  return (req, res, next) => {
-    res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
-    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-    middleware(req, res, next);
-  };
-};
 
 module.exports = config;
