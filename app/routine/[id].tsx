@@ -158,7 +158,7 @@ export default function RoutineEditorScreen() {
         <Button label="Guardar" onPress={save} />
         {!isNew && <Button label="Apagar rotina" variant="danger" onPress={confirmDelete} />}
       </ScrollView>
-      <ExercisePicker visible={picking} onPick={add} onClose={() => setPicking(false)} />
+      <ExercisePicker visible={picking} onPick={add} onClose={() => setPicking(false)} filters />
     </View>
   );
 }

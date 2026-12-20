@@ -47,6 +47,35 @@ test('a new routine with two exercises shows up on the home screen', async () =>
   ]);
 });
 
+test('adding an exercise to a routine has the muscle and equipment filters of the Exercícios tab', async () => {
+  const db = await createSeededDb();
+  await openHome(db);
+  await press('Nova rotina');
+  await fireEvent.changeText(await screen.findByLabelText('Nome da rotina'), 'Peito');
+  await press('Adicionar exercício');
+  await screen.findByRole('button', { name: 'Barbell Squat' });
+
+  await press('Peito'); // muscle chip
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Barbell Squat' })).toBeNull());
+  expect(screen.getByRole('button', { name: 'Barbell Bench Press - Medium Grip' })).toBeTruthy();
+
+  await press('Halteres'); // equipment chip
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Barbell Bench Press - Medium Grip' })).toBeNull());
+  await fireEvent.press(screen.getByRole('button', { name: 'Dumbbell Flyes' }));
+  await press('Guardar');
+
+  const [summary] = await listRoutines(db);
+  expect((await getRoutine(db, summary.id))?.items.map((i) => i.exerciseId)).toEqual([FLYES]);
+});
+
+test('a filter that matches nothing says so in the picker', async () => {
+  await openHome(await createSeededDb());
+  await press('Nova rotina');
+  await press('Adicionar exercício');
+  await fireEvent.changeText(await screen.findByPlaceholderText('Pesquisar exercícios'), 'zzz');
+  expect(await screen.findByText('Nenhum exercício encontrado.')).toBeTruthy();
+});
+
 test('editing a routine removes an exercise', async () => {
   const db = await createSeededDb();
   const id = await createRoutine(db, {

@@ -174,6 +174,14 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **APK:** o `eas-cli` não está instalado nesta máquina, e o build precisa da tua conta Expo e corre nos servidores deles. Os passos ficaram no `README.md`.
 - **README.md:** escrito em português, porque é para ti: como instalar, como atualizar sem perder dados, e como fazer e restaurar a cópia de segurança.
 
+## Pedido depois da Tarefa 13: filtros ao adicionar exercícios a uma rotina
+
+- **No editor de rotina,** a janela "Adicionar exercício" tem agora os mesmos filtros da aba Exercícios: uma fila de músculos e outra de equipamento.
+  - Os filtros ficam escolhidos entre um exercício adicionado e o seguinte, o que dá jeito para montar uma rotina de um só músculo. A pesquisa escrita limpa-se, como já acontecia.
+  - Quando nada corresponde aos filtros, aparece "Nenhum exercício encontrado.".
+- **No treino ativo,** a escolha de exercícios continua sem filtros, porque o pedido foi só para as rotinas. Ligá-los lá é só passar `filters` ao `ExercisePicker`.
+- As listas de opções dos filtros (`MUSCLE_OPTIONS`, `EQUIPMENT_OPTIONS`) passaram para `src/ui/labels.ts`, partilhadas pelos dois ecrãs.
+
 ## Correção: `expo-sqlite` na web
 
 - **O `expo start` falhava no bundle web** com `Unable to resolve "./wa-sqlite/wa-sqlite.wasm"`. O Android não era afetado. Para funcionar na web, o `expo-sqlite` precisa da configuração de Metro da [documentação do SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#web-setup). O novo `metro.config.js` faz duas coisas: aceita ficheiros `.wasm` como assets e envia os cabeçalhos `Cross-Origin-Embedder-Policy: credentialless` e `Cross-Origin-Opener-Policy: same-origin`, de que o `SharedArrayBuffer` precisa.

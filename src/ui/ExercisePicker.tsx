@@ -5,32 +5,41 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDb } from '@/db/DbContext';
 import { listExercises, type Exercise } from '@/db/repos/exercises';
 
-import { Button } from './controls';
-import { equipmentLabel, muscleLabel } from './labels';
+import { Button, ChipPicker } from './controls';
+import { EQUIPMENT_OPTIONS, equipmentLabel, MUSCLE_OPTIONS, muscleLabel } from './labels';
 import { colors, spacing, touchTarget } from './theme';
 
-/** Full-screen exercise search; calls onPick with the chosen exercise. */
+/**
+ * Full-screen exercise search; calls onPick with the chosen exercise. With `filters`, adds the
+ * muscle and equipment chips of the Exercícios tab; they stay set between picks.
+ */
 export function ExercisePicker({
   visible,
   onPick,
   onClose,
+  filters = false,
 }: {
   visible: boolean;
   onPick: (exercise: Exercise) => void;
   onClose: () => void;
+  filters?: boolean;
 }) {
   const db = useDb();
   const [query, setQuery] = useState('');
+  const [muscle, setMuscle] = useState<string | null>(null);
+  const [equipment, setEquipment] = useState<string | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
 
   useEffect(() => {
     if (!visible) return;
     let current = true;
-    listExercises(db, { query }).then((rows) => current && setExercises(rows));
+    listExercises(db, { query, muscleGroup: muscle ?? undefined, equipment: equipment ?? undefined }).then(
+      (rows) => current && setExercises(rows),
+    );
     return () => {
       current = false;
     };
-  }, [db, query, visible]);
+  }, [db, query, muscle, equipment, visible]);
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -47,11 +56,18 @@ export function ExercisePicker({
           />
           <Button label="Fechar" variant="secondary" onPress={onClose} />
         </View>
+        {filters && (
+          <View style={styles.filters}>
+            <ChipPicker options={MUSCLE_OPTIONS} value={muscle} onChange={setMuscle} />
+            <ChipPicker options={EQUIPMENT_OPTIONS} value={equipment} onChange={setEquipment} />
+          </View>
+        )}
         <FlatList
           data={exercises}
           keyExtractor={(e) => e.id}
           keyboardShouldPersistTaps="handled"
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ListEmptyComponent={<Text style={styles.empty}>Nenhum exercício encontrado.</Text>}
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="button"
@@ -77,6 +93,8 @@ export function ExercisePicker({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, padding: spacing.md },
   header: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
+  filters: { gap: spacing.xs, marginBottom: spacing.sm },
+  empty: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg },
   search: {
     flex: 1,
     minHeight: touchTarget,

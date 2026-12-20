@@ -5,12 +5,9 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { useDb } from '@/db/DbContext';
 import { listExercises, type Exercise } from '@/db/repos/exercises';
 import { Button, ChipPicker } from '@/ui/controls';
-import { EQUIPMENT_LABELS, equipmentLabel, MUSCLE_LABELS, muscleLabel, sortedOptions } from '@/ui/labels';
+import { EQUIPMENT_OPTIONS, equipmentLabel, MUSCLE_OPTIONS, muscleLabel } from '@/ui/labels';
 import { Screen } from '@/ui/Screen';
 import { colors, spacing, touchTarget } from '@/ui/theme';
-
-const MUSCLE_OPTIONS = sortedOptions(MUSCLE_LABELS);
-const EQUIPMENT_OPTIONS = sortedOptions(EQUIPMENT_LABELS);
 
 export default function ExercisesScreen() {
   const db = useDb();

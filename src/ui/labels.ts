@@ -45,3 +45,7 @@ export const equipmentLabel = (key: string) => EQUIPMENT_LABELS[key] ?? key;
 /** [key, label] pairs sorted by the Portuguese label, for pickers and filters. */
 export const sortedOptions = (labels: Record<string, string>) =>
   Object.entries(labels).sort(([, a], [, b]) => a.localeCompare(b, 'pt'));
+
+/** Filter chips for the exercise lists (Exercícios tab and the routine's exercise picker). */
+export const MUSCLE_OPTIONS = sortedOptions(MUSCLE_LABELS);
+export const EQUIPMENT_OPTIONS = sortedOptions(EQUIPMENT_LABELS);
