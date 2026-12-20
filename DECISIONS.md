@@ -14,6 +14,12 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **Testes** só em `tests/` (`jest.roots`). `tests/setup.ts` substitui o `react-native-safe-area-context` pelo mock oficial.
 - **Nome da app: "Treino"** (o plano não dá nome). Provisório: fácil de mudar em `app.json`.
 
+## Tarefa 2: 1RM, volume e recordes
+
+- **`isValidSet` vive em `src/domain/volume.ts`** (o plano lista a função mas não o ficheiro); `records.ts` importa-a de lá.
+- **O primeiro e1RM de sempre também não é PR.** O plano diz que a primeira série válida não é PR. Se essa série tiver mais de 12 reps (sem e1RM), a primeira série seguinte com e1RM também não conta como PR de e1RM, pela mesma razão: não há nada anterior para bater.
+- **Uma série com mais de 12 reps pode ser PR de peso máximo**, só não de e1RM.
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
