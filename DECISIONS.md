@@ -54,6 +54,17 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **Testes de UI usam `renderRouter`** do `expo-router/testing-library`, com as rotas reais e a navegação a funcionar. O teste de fumaça passou a usá-lo também, porque os ecrãs precisam de router e base de dados.
 - **Componentes partilhados** em `src/ui/controls.tsx` (`Button`, `Chip`, `ChipPicker`), todos com pelo menos 48 dp de altura.
 
+## Tarefa 7: Rotinas
+
+- **Tipos:** `Routine` tem `id`, `name`, `notes`, `createdAt` e `items` (cada um com `id`, `position`, `exerciseName` e os alvos). `RoutineSummary` tem `id`, `name` e `exerciseNames` (os nomes dos exercícios, por ordem), que o Início mostra por baixo do nome.
+- **Validação além do plano:** reps alvo entre 1 e 100 (`invalid_target_reps`) e descanso entre 0 e 3600 s (`invalid_rest_seconds`), além das séries entre 1 e 20. Tudo é validado antes de gravar e a gravação é uma transação, por isso uma atualização inválida não deixa a rotina a meio.
+- **Rotinas ordenadas por nome** no Início.
+- **Editor com botões − / +** para séries (1–20), reps (1–100) e descanso (0–10 min, de 15 em 15 s), em vez de campos de texto: mais rápido com uma mão e sem teclado. Um exercício novo entra com 3 × 10 e 90 s de descanso.
+- **O mesmo exercício pode aparecer duas vezes** numa rotina (útil para superséries).
+- **Apagar uma rotina pede confirmação** e avisa que os treinos já feitos ficam no histórico.
+- **Neste passo, o Início só lista e edita rotinas.** Iniciar um treino tocando numa rotina, e o botão "Treino vazio", chegam na Tarefa 8.
+- **Escolher exercícios** usa um ecrã de pesquisa (`src/ui/ExercisePicker.tsx`), que a Tarefa 8 reutiliza no treino ativo.
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)

@@ -1,0 +1,91 @@
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import type { ReactNode } from 'react';
+import { Alert } from 'react-native';
+
+import type { Db } from '@/db/Db';
+import { DbProvider } from '@/db/DbContext';
+import { createRoutine, getRoutine, listRoutines } from '@/db/repos/routines';
+
+import HomeScreen from '../../app/(tabs)/index';
+import RoutineEditorScreen from '../../app/routine/[id]';
+import { BENCH, createSeededDb, FLYES } from '../helpers/fixtures';
+
+async function openHome(db: Db) {
+  const wrapper = ({ children }: { children: ReactNode }) => <DbProvider db={db}>{children}</DbProvider>;
+  await renderRouter({ index: HomeScreen, 'routine/[id]': RoutineEditorScreen }, { initialUrl: '/', wrapper });
+}
+
+const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+
+afterEach(() => jest.restoreAllMocks());
+
+test('with no routines the home screen says so', async () => {
+  await openHome(await createSeededDb());
+  expect(await screen.findByText('Ainda não tens rotinas.')).toBeTruthy();
+});
+
+test('a new routine with two exercises shows up on the home screen', async () => {
+  const db = await createSeededDb();
+  await openHome(db);
+  await press('Nova rotina');
+  await fireEvent.changeText(await screen.findByLabelText('Nome da rotina'), 'Push');
+
+  await press('Adicionar exercício');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Barbell Bench Press - Medium Grip' }));
+  await press('Adicionar exercício');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Dumbbell Flyes' }));
+  await press('Mais séries: Dumbbell Flyes');
+  await press('Guardar');
+
+  expect(await screen.findByText('Push')).toBeTruthy();
+  expect(screen.getByText('Barbell Bench Press - Medium Grip, Dumbbell Flyes')).toBeTruthy();
+  const [summary] = await listRoutines(db);
+  const routine = await getRoutine(db, summary.id);
+  expect(routine?.items.map((i) => [i.exerciseId, i.targetSets, i.targetReps, i.restSeconds])).toEqual([
+    [BENCH, 3, 10, 90],
+    [FLYES, 4, 10, 90],
+  ]);
+});
+
+test('editing a routine removes an exercise', async () => {
+  const db = await createSeededDb();
+  const id = await createRoutine(db, {
+    name: 'Push',
+    items: [
+      { exerciseId: BENCH, targetSets: 3, targetReps: 8, restSeconds: 120 },
+      { exerciseId: FLYES, targetSets: 3, targetReps: 12, restSeconds: 60 },
+    ],
+  });
+  await openHome(db);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Editar Push' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Remover Barbell Bench Press - Medium Grip' }));
+  await press('Guardar');
+
+  await screen.findByText('Dumbbell Flyes');
+  expect((await getRoutine(db, id))?.items.map((i) => i.exerciseId)).toEqual([FLYES]);
+});
+
+test('saving without a name asks for one', async () => {
+  await openHome(await createSeededDb());
+  await press('Nova rotina');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Guardar' }));
+  expect(await screen.findByText('Dá um nome à rotina.')).toBeTruthy();
+});
+
+test('deleting a routine asks first, then removes it', async () => {
+  const db = await createSeededDb();
+  await createRoutine(db, { name: 'Push', items: [] });
+  const alert = jest.spyOn(Alert, 'alert');
+  await openHome(db);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Editar Push' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Apagar rotina' }));
+
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(await listRoutines(db)).toHaveLength(1);
+  const buttons = alert.mock.calls[0][2] ?? [];
+  const confirm = buttons.find((b) => b.style === 'destructive');
+  await act(async () => confirm?.onPress?.());
+
+  await waitFor(async () => expect(await listRoutines(db)).toHaveLength(0));
+  expect(await screen.findByText('Ainda não tens rotinas.')).toBeTruthy();
+});

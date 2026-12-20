@@ -45,6 +45,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="exercise/new" options={{ headerShown: true, title: 'Novo exercício' }} />
+          <Stack.Screen name="routine/[id]" options={{ headerShown: true, title: 'Rotina' }} />
         </Stack>
       </ThemeProvider>
     </DbProvider>

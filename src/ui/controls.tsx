@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, spacing, touchTarget } from './theme';
+import { colors, spacing, tabularNums, touchTarget } from './theme';
 
 type ButtonProps = {
   label: string;
@@ -8,13 +8,15 @@ type ButtonProps = {
   variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Spoken name, when the visible label alone is ambiguous ("Editar Push"). */
+  accessibilityLabel?: string;
 };
 
-export function Button({ label, onPress, variant = 'primary', disabled, style }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', disabled, style, accessibilityLabel }: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -76,7 +78,66 @@ export function ChipPicker({
   );
 }
 
+/** − value + control. `name` makes the button labels unique on screen ("Mais séries: Supino"). */
+export function Stepper({
+  label,
+  name,
+  value,
+  onChange,
+  step = 1,
+  min,
+  max,
+  format = String,
+}: {
+  label: string;
+  name: string;
+  value: number;
+  onChange: (value: number) => void;
+  step?: number;
+  min: number;
+  max: number;
+  format?: (value: number) => string;
+}) {
+  return (
+    <View style={styles.stepper}>
+      <Text style={styles.stepperLabel}>{label}</Text>
+      <View style={styles.stepperRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Menos ${label.toLowerCase()}: ${name}`}
+          onPress={() => onChange(Math.max(min, value - step))}
+          style={styles.stepperButton}
+        >
+          <Text style={styles.stepperSign}>−</Text>
+        </Pressable>
+        <Text style={[styles.stepperValue, tabularNums]}>{format(value)}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Mais ${label.toLowerCase()}: ${name}`}
+          onPress={() => onChange(Math.min(max, value + step))}
+          style={styles.stepperButton}
+        >
+          <Text style={styles.stepperSign}>+</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  stepper: { flex: 1, alignItems: 'center', gap: spacing.xs },
+  stepperLabel: { color: colors.textMuted, fontSize: 13 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center' },
+  stepperButton: {
+    width: touchTarget,
+    height: touchTarget,
+    borderRadius: touchTarget / 2,
+    backgroundColor: colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperSign: { color: colors.text, fontSize: 22 },
+  stepperValue: { color: colors.text, fontSize: 17, minWidth: 44, textAlign: 'center' },
   button: {
     minHeight: touchTarget,
     paddingHorizontal: spacing.md,
