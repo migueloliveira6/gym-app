@@ -26,6 +26,14 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **`liftScore` lança `RangeError`** para peso corporal 0, negativo ou `NaN` (o plano só pede o 0).
 - `Sex`, `RankedKey` e a lista `RANKED_KEYS` vivem em `standards.ts`; `LevelInfo` e `LEVEL_NAMES` em `ranks.ts`.
 
+## Tarefa 4: Base de dados e migrações
+
+- **Um só treino ativo** garantido por um índice único parcial sobre a expressão `(ended_at IS NULL)`: todos os treinos ativos teriam o mesmo valor indexado. (Um índice único sobre `ended_at` não serviria, porque o SQLite trata cada NULL como distinto.)
+- **`Db.transaction` aceita transações dentro de transações**: a de fora usa `BEGIN`/`COMMIT` e as de dentro usam `SAVEPOINT`, para que uma falha interna só desfaça o seu próprio trabalho. Limite conhecido: duas transações lançadas ao mesmo tempo (sem `await` entre elas) são tratadas como encaixadas. Os repositórios esperam sempre cada operação, por isso isto não acontece na app.
+- **`migrate` liga as chaves estrangeiras** (`PRAGMA foreign_keys = ON`) antes de tudo, porque é por ligação e não funciona dentro de uma transação. Corre em cada arranque da app.
+- **Restrições extra no esquema**: `CHECK` nos campos 0/1 e em `ranked_key`, `UNIQUE` em `bodyweight_log.date` (um registo por dia), `ON DELETE CASCADE` de treino → exercícios do treino → séries, e índices nas chaves estrangeiras mais usadas.
+- **O adaptador `createExpoDb` tem testes** contra um falso `SQLiteDatabase` com o mesmo SQLite em memória, porque o módulo nativo do expo-sqlite não corre no Jest.
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
