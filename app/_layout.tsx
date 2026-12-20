@@ -7,9 +7,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Db } from '@/db/Db';
 import { DbProvider } from '@/db/DbContext';
 import { openAppDb } from '@/db/openAppDb';
+import { configureNotificationHandler } from '@/services/restTimer';
 import { colors, navigationTheme, spacing } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
+configureNotificationHandler();
 
 export default function RootLayout() {
   const [db, setDb] = useState<Db | null>(null);

@@ -5,6 +5,7 @@ import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, T
 import { MAX_REPS, MAX_WEIGHT_KG, type ActiveExercise, type ActiveSet } from '@/db/repos/workouts';
 import { formatDuration, formatKg } from '@/domain/format';
 import { parseDecimal } from '@/domain/parseDecimal';
+import { remainingSeconds } from '@/services/restTimer';
 import { useActiveWorkout, useActiveWorkoutStore } from '@/state/useActiveWorkout';
 import { Button } from '@/ui/controls';
 import { ExercisePicker } from '@/ui/ExercisePicker';
@@ -21,6 +22,7 @@ export default function WorkoutScreen() {
   const store = useActiveWorkoutStore();
   const workout = useActiveWorkout((s) => s.workout);
   const previous = useActiveWorkout((s) => s.previous);
+  const restEndsAt = useActiveWorkout((s) => s.restEndsAt);
   const [loaded, setLoaded] = useState(false);
   const [picking, setPicking] = useState(false);
 
@@ -76,7 +78,10 @@ export default function WorkoutScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding">
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.content, restEndsAt !== null && styles.contentWithRest]}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
             {workout.name}
@@ -98,6 +103,7 @@ export default function WorkoutScreen() {
         <Button label="Terminar treino" onPress={confirmFinish} />
         <Button label="Descartar treino" variant="danger" onPress={confirmDiscard} />
       </ScrollView>
+      {restEndsAt !== null && <RestBar endsAt={restEndsAt} />}
       <ExercisePicker
         visible={picking}
         onClose={() => setPicking(false)}
@@ -120,6 +126,38 @@ function Elapsed({ startedAt }: { startedAt: string }) {
     <Text style={[styles.elapsed, tabularNums]} accessibilityLabel="Tempo de treino">
       {formatDuration((now - Date.parse(startedAt)) / 1000)}
     </Text>
+  );
+}
+
+/** Countdown pinned to the bottom of the screen, within thumb reach. Hides itself at zero. */
+function RestBar({ endsAt }: { endsAt: number }) {
+  const actions = useActiveWorkoutStore().getState();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [endsAt]);
+
+  const left = remainingSeconds(endsAt, now);
+  if (left === 0) return null;
+  return (
+    <View style={styles.restBar}>
+      <IconButton label="Menos 15 segundos de descanso" symbol="−15" onPress={() => actions.adjustRest(-15)} />
+      <View style={styles.restCenter}>
+        <Text style={styles.restLabel}>Descanso</Text>
+        <Text style={[styles.restTime, tabularNums]}>{formatDuration(left)}</Text>
+      </View>
+      <IconButton label="Mais 15 segundos de descanso" symbol="+15" onPress={() => actions.adjustRest(15)} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Saltar descanso"
+        onPress={() => actions.skipRest()}
+        style={styles.restSkip}
+      >
+        <Text style={styles.restSkipText}>Saltar</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -356,6 +394,32 @@ function IconButton({ label, symbol, onPress }: { label: string; symbol: string;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl * 2 },
+  contentWithRest: { paddingBottom: spacing.xl * 2 + 80 },
+  restBar: {
+    position: 'absolute',
+    left: spacing.sm,
+    right: spacing.sm,
+    bottom: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: spacing.sm,
+  },
+  restCenter: { flex: 1, alignItems: 'center' },
+  restLabel: { color: colors.textMuted, fontSize: 12 },
+  restTime: { color: colors.accent, fontSize: 30, fontWeight: '700' },
+  restSkip: {
+    minHeight: touchTarget,
+    paddingHorizontal: spacing.md,
+    borderRadius: 12,
+    backgroundColor: colors.accent,
+    justifyContent: 'center',
+  },
+  restSkipText: { color: colors.background, fontSize: 16, fontWeight: '700' },
   ended: { justifyContent: 'center', padding: spacing.lg, gap: spacing.md },
   endedText: { color: colors.text, fontSize: 17, textAlign: 'center' },
   header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },

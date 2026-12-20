@@ -84,13 +84,28 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **O store relê o treino da base de dados depois de cada gravação** (em vez de alterar o estado à mão), e publica tudo numa só atualização. Assim o que se vê é sempre o que está gravado. Se a gravação falha, o store fica como estava.
 - **Limitação conhecida:** `lastPerformance` só devolve séries válidas, como o plano pede, e uma série válida tem peso maior que 0. Por isso os exercícios de peso corporal não mostram "Anterior".
 
+## Tarefa 9: Temporizador de descanso
+
+- **O ✓ arranca o descanso no store** (`completeSet`), não no ecrã. A duração vem do descanso desse exercício na rotina. Fora de uma rotina, usa `settings.rest_default_seconds` e, se ainda não estiver definido, 90 s (o valor muda-se nas Definições, Tarefa 11). Um descanso de 0 s na rotina quer dizer "sem descanso".
+- **Qualquer ✓ arranca o descanso, também nas séries de aquecimento.** Um ✓ novo substitui o descanso em curso.
+- **Barra de descanso** fixa no fundo do ecrã do treino, ao alcance do polegar: contagem grande, "−15", "+15" e "Saltar". O plano não pedia os botões de ±15 s; tirar 15 s quando falta menos do que isso acaba o descanso. A barra desaparece sozinha no fim.
+- **Terminar ou descartar o treino cancela o descanso** e a notificação.
+- **Uma só notificação de cada vez.** A app só agenda notificações de descanso, por isso começar outro descanso cancela todas as agendadas (`cancelAllScheduledNotificationsAsync`), em vez de guardar o id da anterior. Isto funciona mesmo depois de a app ter sido morta.
+- **A notificação também aparece, e toca, com a app aberta** (`setNotificationHandler`), para quem pousa o telemóvel no banco.
+- **Canal Android "Descanso"** com importância alta e vibração. É criado, e a permissão pedida, sempre que se inicia um treino no Início. O Android só mostra o pedido enquanto a pessoa não respondeu. Se recusar, o temporizador continua a funcionar dentro da app. Se as notificações falharem (por exemplo, na web), o descanso fica na mesma gravado.
+- **Hora de entrega:** a notificação usa a entrega por defeito do Expo (`bestEffort`, com `setExactAndAllowWhileIdle`). Não pedi a permissão de alarmes exatos, que o Expo Go não deixa declarar. Se em uso real a notificação chegar atrasada, a ideia está na lista abaixo.
+
 ## Correção: `expo-sqlite` na web
 
 - **O `expo start` falhava no bundle web** com `Unable to resolve "./wa-sqlite/wa-sqlite.wasm"`. O Android não era afetado. Para funcionar na web, o `expo-sqlite` precisa da configuração de Metro da [documentação do SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#web-setup). O novo `metro.config.js` faz duas coisas: aceita ficheiros `.wasm` como assets e envia os cabeçalhos `Cross-Origin-Embedder-Policy: credentialless` e `Cross-Origin-Opener-Policy: same-origin`, de que o `SharedArrayBuffer` precisa.
 - **Para a Tarefa 14:** quando a versão web for publicada (por exemplo, na Vercel), o servidor tem de enviar estes mesmos dois cabeçalhos.
+- **Também para a Tarefa 14:** na web, `Alert.alert` não faz nada (o react-native-web não o implementa). Por isso as confirmações (Terminar, Descartar, Apagar rotina) e as opções da série não aparecem no browser. No Android funcionam. A versão web vai precisar de um diálogo próprio.
+- **Erro "Requiring unknown module" no servidor de desenvolvimento** depois de acrescentar imports novos: era cache do Metro. Desaparece com `npx expo start --clear`.
 
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
 
 - Mostrar "Anterior" também nos exercícios de peso corporal (séries com 0 kg).
+- Alarmes exatos para a notificação de descanso (`delivery: 'alarmClock'` e a permissão `USE_EXACT_ALARM`, numa development build), se a entrega por defeito chegar atrasada.
+- Ao adicionar um exercício a um treino, criar logo a primeira série (hoje é preciso tocar em "Adicionar série").

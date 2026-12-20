@@ -3,6 +3,7 @@ import { createRoutine } from '@/db/repos/routines';
 import { getActiveWorkout, lastPerformance } from '@/db/repos/workouts';
 import { createActiveWorkoutStore } from '@/state/activeWorkout';
 
+import { fake, resetFake } from '../helpers/fakeNotifications';
 import { BENCH, createSeededDb, FLYES, SQUAT } from '../helpers/fixtures';
 
 let db: Db;
@@ -116,4 +117,102 @@ test('a failed change leaves the store as it was', async () => {
   const before = store.getState().workout;
   await expect(store.getState().updateSet(before!.exercises[0].sets[0].id, { weightKg: 5000 })).rejects.toThrow('invalid_set');
   expect(store.getState().workout).toBe(before);
+});
+
+describe('rest timer', () => {
+  beforeEach(() => resetFake());
+
+  const savedEndsAt = async () =>
+    (await db.get<{ value: string }>("SELECT value FROM settings WHERE key = 'rest_ends_at'"))?.value ?? null;
+
+  /** Starts `store` on a fresh routine workout and completes the first set of exercise `index`. */
+  async function completeFirstSet(store: ReturnType<typeof createActiveWorkoutStore>, index: number) {
+    const exercise = store.getState().workout!.exercises[index];
+    await store.getState().updateSet(exercise.sets[0].id, { weightKg: 20, reps: 10 });
+    await store.getState().completeSet(exercise.sets[0].id);
+    return store.getState().workout!.exercises[index].sets[0];
+  }
+
+  test("✓ starts the rest set for that exercise in the routine", async () => {
+    const store = createActiveWorkoutStore(db, clock);
+    await store.getState().start({ routineId: await routineWithTwoExercises() });
+
+    const bench = await completeFirstSet(store, 0);
+    expect(store.getState().restEndsAt).toBe(Date.parse(bench.completedAt!) + 120_000);
+    expect(await savedEndsAt()).toBe(String(store.getState().restEndsAt));
+
+    const flyes = await completeFirstSet(store, 1);
+    expect(store.getState().restEndsAt).toBe(Date.parse(flyes.completedAt!) + 60_000);
+    expect(fake.scheduled).toHaveLength(1);
+  });
+
+  test('outside a routine, ✓ uses the default rest of 90 s', async () => {
+    const store = createActiveWorkoutStore(db, clock);
+    await store.getState().start({});
+    await store.getState().addExercise(BENCH);
+    await store.getState().addSet(store.getState().workout!.exercises[0].id, { weightKg: 60, reps: 5 });
+    const set = await completeFirstSet(store, 0);
+    expect(store.getState().restEndsAt).toBe(Date.parse(set.completedAt!) + 90_000);
+  });
+
+  test('a rest of 0 s in the routine means no rest', async () => {
+    const routineId = await createRoutine(db, {
+      name: 'Sem pausa',
+      items: [{ exerciseId: BENCH, targetSets: 1, targetReps: 8, restSeconds: 0 }],
+    });
+    const store = createActiveWorkoutStore(db, clock);
+    await store.getState().start({ routineId });
+    await completeFirstSet(store, 0);
+    expect(store.getState().restEndsAt).toBeNull();
+    expect(fake.scheduled).toHaveLength(0);
+  });
+
+  test('a running rest is back after the app restarts', async () => {
+    const a = createActiveWorkoutStore(db, clock);
+    await a.getState().start({ routineId: await routineWithTwoExercises() });
+    await completeFirstSet(a, 0);
+
+    const b = createActiveWorkoutStore(db, clock);
+    await b.getState().load();
+    expect(a.getState().restEndsAt).toEqual(expect.any(Number));
+    expect(b.getState().restEndsAt).toBe(a.getState().restEndsAt);
+  });
+
+  test('adjustRest adds or takes 15 s, and skipRest stops the rest', async () => {
+    const store = createActiveWorkoutStore(db, clock);
+    await store.getState().start({ routineId: await routineWithTwoExercises() });
+    await completeFirstSet(store, 0);
+    const endsAt = store.getState().restEndsAt!;
+
+    await store.getState().adjustRest(15);
+    expect(store.getState().restEndsAt).toBe(endsAt + 15_000);
+    expect(fake.scheduled.map((n) => n.trigger.date)).toEqual([endsAt + 15_000]);
+
+    await store.getState().adjustRest(-15);
+    expect(store.getState().restEndsAt).toBe(endsAt);
+
+    await store.getState().skipRest();
+    expect(store.getState().restEndsAt).toBeNull();
+    expect(fake.scheduled).toHaveLength(0);
+    expect(await savedEndsAt()).toBeNull();
+  });
+
+  test('taking off more than what is left ends the rest', async () => {
+    const store = createActiveWorkoutStore(db, clock);
+    await store.getState().start({ routineId: await routineWithTwoExercises() });
+    await completeFirstSet(store, 0);
+    await store.getState().adjustRest(-500);
+    expect(store.getState().restEndsAt).toBeNull();
+    expect(fake.scheduled).toHaveLength(0);
+  });
+
+  test.each(['finish', 'discard'] as const)('%s stops the rest', async (action) => {
+    const store = createActiveWorkoutStore(db, clock);
+    await store.getState().start({ routineId: await routineWithTwoExercises() });
+    await completeFirstSet(store, 0);
+    await store.getState()[action]();
+    expect(store.getState().restEndsAt).toBeNull();
+    expect(fake.scheduled).toHaveLength(0);
+    expect(await savedEndsAt()).toBeNull();
+  });
 });

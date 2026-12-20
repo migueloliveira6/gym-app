@@ -7,11 +7,13 @@ import { DbProvider } from '@/db/DbContext';
 import { createRoutine } from '@/db/repos/routines';
 import * as workoutsRepo from '@/db/repos/workouts';
 import { getActiveWorkout, startWorkout } from '@/db/repos/workouts';
+import { startRest } from '@/services/restTimer';
 
 import HomeScreen from '../../app/(tabs)/index';
 import SummaryScreen from '../../app/summary';
 import WorkoutScreen from '../../app/workout/[id]';
 import { createSeededDb, PULLUPS, SQUAT } from '../helpers/fixtures';
+import { fake, resetFake } from '../helpers/fakeNotifications';
 
 const ROUTES = { index: HomeScreen, 'workout/[id]': WorkoutScreen, summary: SummaryScreen };
 
@@ -185,5 +187,44 @@ describe('home screen', () => {
     expect(screen.queryByRole('button', { name: 'Treino vazio' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Iniciar Pernas' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Editar Pernas' })).toBeTruthy();
+  });
+});
+
+describe('rest timer', () => {
+  beforeEach(() => resetFake());
+
+  test("✓ starts the routine's rest; the time can be changed and skipped", async () => {
+    await openWorkout(); // 180 s rest
+    await type('kg, série 1, Barbell Squat', '100');
+    await type('Reps, série 1, Barbell Squat', '5');
+    await press('Concluir série 1, Barbell Squat');
+    expect(await screen.findByText('3:00')).toBeTruthy();
+    expect(fake.scheduled).toHaveLength(1);
+
+    await press('Mais 15 segundos de descanso');
+    expect(await screen.findByText('3:15')).toBeTruthy();
+    await press('Menos 15 segundos de descanso');
+    expect(await screen.findByText('3:00')).toBeTruthy();
+
+    await press('Saltar descanso');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Saltar descanso' })).toBeNull());
+    expect(fake.scheduled).toHaveLength(0);
+  });
+
+  test('a rest that was running is shown again when the workout reopens', async () => {
+    const db = await createSeededDb();
+    const id = await startWorkout(db, { now: new Date().toISOString() });
+    await startRest(db, 120);
+    await render(db, `/workout/${id}`);
+    expect(await screen.findByText(/^(2:00|1:5\d)$/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Saltar descanso' })).toBeTruthy();
+  });
+
+  test('starting a workout sets up notifications: channel first, then the permission request', async () => {
+    const db = await createSeededDb();
+    await render(db, '/');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Treino vazio' }));
+    await screen.findByRole('button', { name: 'Terminar treino' });
+    await waitFor(() => expect(fake.events.slice(0, 2)).toEqual(['channel:rest', 'request']));
   });
 });

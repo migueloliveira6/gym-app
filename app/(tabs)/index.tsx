@@ -5,6 +5,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useDb } from '@/db/DbContext';
 import { listRoutines, type RoutineSummary } from '@/db/repos/routines';
 import type { ActiveWorkout } from '@/db/repos/workouts';
+import { prepareRestNotifications } from '@/services/restTimer';
 import { useActiveWorkout, useActiveWorkoutStore } from '@/state/useActiveWorkout';
 import { Button } from '@/ui/controls';
 import { Screen } from '@/ui/Screen';
@@ -30,6 +31,7 @@ export default function HomeScreen() {
   );
 
   async function start(routineId?: string) {
+    prepareRestNotifications(); // channel + permission prompt the first time; the timer works without it
     try {
       openWorkout(await store.getState().start({ routineId }));
     } catch {

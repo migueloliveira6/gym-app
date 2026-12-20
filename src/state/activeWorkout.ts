@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Db } from '@/db/Db';
 import * as repo from '@/db/repos/workouts';
 import type { ActiveWorkout, WorkoutSummary } from '@/db/repos/workouts';
+import * as rest from '@/services/restTimer';
 
 type Previous = { weightKg: number; reps: number }[];
 
@@ -13,11 +14,14 @@ export type ActiveWorkoutState = {
   previous: Record<string, Previous>;
   /** Summary of the workout just finished, for the end-of-workout screen. */
   lastSummary: WorkoutSummary | null;
+  /** When the rest in progress ends (ms since epoch); null when not resting. */
+  restEndsAt: number | null;
   load(): Promise<void>;
   start(input: { routineId?: string; name?: string }): Promise<string>;
   addExercise(exerciseId: string): Promise<void>;
   addSet(workoutExerciseId: string, init?: { weightKg?: number; reps?: number; isWarmup?: boolean }): Promise<void>;
   updateSet(setId: string, patch: { weightKg?: number; reps?: number; isWarmup?: boolean }): Promise<void>;
+  /** Marks the set done and starts the rest of its exercise (routine's, else the default). */
   completeSet(setId: string): Promise<void>;
   uncompleteSet(setId: string): Promise<void>;
   removeSet(setId: string): Promise<void>;
@@ -26,6 +30,9 @@ export type ActiveWorkoutState = {
   updateNote(workoutExerciseId: string, note: string): Promise<void>;
   finish(): Promise<WorkoutSummary | null>;
   discard(): Promise<void>;
+  /** Adds (or with a negative number takes) seconds to the rest; ends it if nothing is left. */
+  adjustRest(seconds: number): Promise<void>;
+  skipRest(): Promise<void>;
 };
 
 /**
@@ -39,13 +46,13 @@ export function createActiveWorkoutStore(
 ): StoreApi<ActiveWorkoutState> {
   return createStore<ActiveWorkoutState>()((set, get) => {
     /** Re-reads the workout (and any missing "Anterior" data) and publishes both in one update. */
-    async function refresh(resetPrevious = false) {
+    async function refresh(resetPrevious = false, extra: Partial<ActiveWorkoutState> = {}) {
       const workout = await repo.getActiveWorkout(db);
       const previous = resetPrevious ? {} : { ...get().previous };
       for (const e of workout?.exercises ?? []) {
         if (!(e.exerciseId in previous)) previous[e.exerciseId] = await repo.lastPerformance(db, e.exerciseId, workout!.startedAt);
       }
-      set({ workout, previous });
+      set({ workout, previous, ...extra });
     }
 
     /** Runs a database change, then reloads. */
@@ -56,12 +63,27 @@ export function createActiveWorkoutStore(
       await refresh();
     }
 
+    /** The rest for the exercise the set belongs to; 0 means no rest. */
+    async function restSecondsFor(setId: string) {
+      const exercise = get().workout?.exercises.find((e) => e.sets.some((s) => s.id === setId));
+      return exercise?.restSeconds ?? (await rest.getDefaultRestSeconds(db));
+    }
+
+    async function stopRest() {
+      await rest.cancelRest(db);
+      set({ restEndsAt: null });
+    }
+
     return {
       workout: null,
       previous: {},
       lastSummary: null,
+      restEndsAt: null,
 
-      load: () => refresh(true),
+      async load() {
+        const restEndsAt = await rest.restoreRest(db, Date.parse(now()));
+        await refresh(true, { restEndsAt });
+      },
 
       async start(input) {
         const id = await repo.startWorkout(db, { ...input, now: now() });
@@ -72,7 +94,16 @@ export function createActiveWorkoutStore(
       addExercise: (exerciseId) => change((w) => repo.addExercise(db, w.id, exerciseId)),
       addSet: (workoutExerciseId, init) => change(() => repo.addSet(db, workoutExerciseId, init)),
       updateSet: (setId, patch) => change(() => repo.updateSet(db, setId, patch)),
-      completeSet: (setId) => change(() => repo.completeSet(db, setId, now())),
+      async completeSet(setId) {
+        if (!get().workout) throw new Error('no_active_workout');
+        const at = now();
+        await repo.completeSet(db, setId, at);
+        const seconds = await restSecondsFor(setId);
+        let restEndsAt: number | null = null;
+        if (seconds > 0) restEndsAt = await rest.startRest(db, seconds, Date.parse(at));
+        else await rest.cancelRest(db);
+        await refresh(false, { restEndsAt });
+      },
       uncompleteSet: (setId) => change(() => repo.uncompleteSet(db, setId)),
       removeSet: (setId) => change(() => repo.removeSet(db, setId)),
       removeExercise: (workoutExerciseId) => change(() => repo.removeExercise(db, workoutExerciseId)),
@@ -92,7 +123,8 @@ export function createActiveWorkoutStore(
         const workout = get().workout;
         if (!workout) throw new Error('no_active_workout');
         const summary = await repo.finishWorkout(db, workout.id, now());
-        set({ workout: null, previous: {}, lastSummary: summary });
+        await rest.cancelRest(db);
+        set({ workout: null, previous: {}, lastSummary: summary, restEndsAt: null });
         return summary;
       },
 
@@ -100,8 +132,20 @@ export function createActiveWorkoutStore(
         const workout = get().workout;
         if (!workout) return;
         await repo.discardWorkout(db, workout.id);
-        set({ workout: null, previous: {} });
+        await rest.cancelRest(db);
+        set({ workout: null, previous: {}, restEndsAt: null });
       },
+
+      async adjustRest(seconds) {
+        const endsAt = get().restEndsAt;
+        if (endsAt === null) return;
+        const nowMs = Date.parse(now());
+        const left = endsAt + seconds * 1000 - nowMs;
+        if (left <= 0) return stopRest();
+        set({ restEndsAt: await rest.startRest(db, left / 1000, nowMs) });
+      },
+
+      skipRest: stopRest,
     };
   });
 }
