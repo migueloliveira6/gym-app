@@ -125,6 +125,8 @@ export function Stepper({
 }
 
 const styles = StyleSheet.create({
+  iconButton: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  iconText: { color: colors.textMuted, fontSize: 20 },
   stepper: { flex: 1, alignItems: 'center', gap: spacing.xs },
   stepperLabel: { color: colors.textMuted, fontSize: 13 },
   stepperRow: { flexDirection: 'row', alignItems: 'center' },
@@ -165,3 +167,12 @@ const styles = StyleSheet.create({
   row: { gap: spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
+
+/** A square 48 dp button showing a symbol, with a spoken label. */
+export function IconButton({ label, symbol, onPress }: { label: string; symbol: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.iconButton}>
+      <Text style={styles.iconText}>{symbol}</Text>
+    </Pressable>
+  );
+}

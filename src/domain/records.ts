@@ -32,3 +32,31 @@ export function findRecords(sets: PerformedSet[]): { setId: string; kind: Record
 function compareIso(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
+
+export type BestMarks = {
+  heaviest: { setId: string; weightKg: number; reps: number; completedAt: string } | null;
+  e1rm: { setId: string; e1rm: number; weightKg: number; reps: number; completedAt: string } | null;
+};
+
+/**
+ * The heaviest valid set and the best e1RM of one exercise, each from the first time it was
+ * reached. Unlike findRecords, a first set counts: these are the current marks, not PRs beaten.
+ */
+export function bestMarks(sets: PerformedSet[]): BestMarks {
+  const ordered = sets
+    .filter(isValidSet)
+    .sort((a, b) => compareIso(a.completedAt as string, b.completedAt as string));
+
+  const marks: BestMarks = { heaviest: null, e1rm: null };
+  for (const s of ordered) {
+    const completedAt = s.completedAt as string;
+    if (!marks.heaviest || s.weightKg > marks.heaviest.weightKg) {
+      marks.heaviest = { setId: s.setId, weightKg: s.weightKg, reps: s.reps, completedAt };
+    }
+    const e1rm = estimateE1rm(s.weightKg, s.reps);
+    if (e1rm !== null && (!marks.e1rm || e1rm > marks.e1rm.e1rm)) {
+      marks.e1rm = { setId: s.setId, e1rm, weightKg: s.weightKg, reps: s.reps, completedAt };
+    }
+  }
+  return marks;
+}

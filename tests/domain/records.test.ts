@@ -1,4 +1,4 @@
-import { findRecords } from '@/domain/records';
+import { bestMarks, findRecords } from '@/domain/records';
 import type { PerformedSet } from '@/domain/types';
 
 const at = (minute: number) => `2026-06-01T10:${String(minute).padStart(2, '0')}:00Z`;
@@ -60,5 +60,29 @@ describe('findRecords', () => {
   test('the first e1RM ever is not a PR, even after sets with no e1RM', () => {
     const sets = [s('a', 40, 15, 1), s('b', 40, 10, 2)];
     expect(findRecords(sets)).toEqual([]);
+  });
+});
+
+describe('bestMarks', () => {
+  test('the heaviest set and the best e1RM, each from the first time it was reached', () => {
+    const sets = [
+      s('a', 80, 5, 1),
+      s('b', 85, 3, 2), // heaviest, and best e1RM (93.5)
+      s('c', 85, 2, 3), // same weight later: not the mark
+      s('w', 120, 1, 4, { isWarmup: true }),
+      s('x', 70, 20, 5), // no e1RM over 12 reps
+    ];
+    expect(bestMarks(sets)).toEqual({
+      heaviest: { setId: 'b', weightKg: 85, reps: 3, completedAt: at(2) },
+      e1rm: { setId: 'b', e1rm: 93.5, weightKg: 85, reps: 3, completedAt: at(2) },
+    });
+  });
+
+  test('a heaviest set of more than 12 reps still counts as the heaviest', () => {
+    expect(bestMarks([s('a', 50, 5, 1), s('b', 60, 15, 2)]).heaviest?.setId).toBe('b');
+  });
+
+  test('nothing valid, no marks', () => {
+    expect(bestMarks([s('w', 100, 5, 1, { isWarmup: true })])).toEqual({ heaviest: null, e1rm: null });
   });
 });

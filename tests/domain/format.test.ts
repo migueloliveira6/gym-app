@@ -1,4 +1,4 @@
-import { formatDuration, formatKg } from '@/domain/format';
+import { formatDuration, formatDurationShort, formatKg } from '@/domain/format';
 
 test.each([
   [80, '80'],
@@ -23,4 +23,13 @@ test.each([
 test('rounds down partial seconds and never goes negative', () => {
   expect(formatDuration(59.9)).toBe('0:59');
   expect(formatDuration(-3)).toBe('0:00');
+});
+
+describe('formatDurationShort', () => {
+  test('minutes, rounded, with hours from 60 minutes up', () => {
+    expect(formatDurationShort(45 * 60 + 20)).toBe('45 min');
+    expect(formatDurationShort(29)).toBe('0 min');
+    expect(formatDurationShort(3600)).toBe('1 h');
+    expect(formatDurationShort(3600 + 5 * 60)).toBe('1 h 05 min');
+  });
 });

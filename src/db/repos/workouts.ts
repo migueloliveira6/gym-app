@@ -1,9 +1,10 @@
 import { findRecords } from '@/domain/records';
-import type { PerformedSet, RecordKind, SetInput } from '@/domain/types';
+import type { RecordKind, SetInput } from '@/domain/types';
 import { isValidSet, totalVolume } from '@/domain/volume';
 
 import type { Db } from '../Db';
 import { newId } from '../ids';
+import { exerciseHistory } from './history';
 import { getRoutine } from './routines';
 
 export type ActiveSet = {
@@ -336,7 +337,7 @@ async function summarizeWorkout(db: Db, workoutId: string): Promise<WorkoutSumma
 
   const records: WorkoutRecord[] = [];
   for (const exerciseId of new Set(rows.map((r) => r.exercise_id))) {
-    for (const record of findRecords(await finishedSetsOf(db, exerciseId))) {
+    for (const record of findRecords(await exerciseHistory(db, exerciseId))) {
       const row = byId.get(record.setId);
       if (!row) continue; // a PR from an earlier workout
       records.push({
@@ -361,19 +362,6 @@ async function summarizeWorkout(db: Db, workoutId: string): Promise<WorkoutSumma
     exerciseCount: new Set(rows.map((r) => r.workout_exercise_id)).size,
     records,
   };
-}
-
-/** Every set of an exercise in finished workouts, for PR detection. */
-async function finishedSetsOf(db: Db, exerciseId: string): Promise<PerformedSet[]> {
-  const rows = await db.all<SetRow>(
-    `SELECT s.id, s.weight_kg, s.reps, s.is_warmup, s.completed_at
-     FROM sets s
-     JOIN workout_exercises we ON we.id = s.workout_exercise_id
-     JOIN workouts w ON w.id = we.workout_id
-     WHERE we.exercise_id = ? AND w.ended_at IS NOT NULL`,
-    [exerciseId],
-  );
-  return rows.map((r) => ({ setId: r.id, ...toSetInput(r) }));
 }
 
 export async function discardWorkout(db: Db, workoutId: string): Promise<void> {

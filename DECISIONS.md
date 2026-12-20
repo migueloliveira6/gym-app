@@ -95,6 +95,20 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **Canal Android "Descanso"** com importância alta e vibração. É criado, e a permissão pedida, sempre que se inicia um treino no Início. O Android só mostra o pedido enquanto a pessoa não respondeu. Se recusar, o temporizador continua a funcionar dentro da app. Se as notificações falharem (por exemplo, na web), o descanso fica na mesma gravado.
 - **Hora de entrega:** a notificação usa a entrega por defeito do Expo (`bestEffort`, com `setExactAndAllowWhileIdle`). Não pedi a permissão de alarmes exatos, que o Expo Go não deixa declarar. Se em uso real a notificação chegar atrasada, a ideia está na lista abaixo.
 
+## Tarefa 10: Histórico e detalhe do exercício
+
+- **Detalhe de um treino** em `app/history/[id].tsx` (o plano não dava o caminho). Mostra os exercícios e as séries, e tem dois botões, "Editar" e "Apagar treino". Tocar no nome de um exercício abre o detalhe do exercício.
+- **Editar um treino antigo** corrige o peso e as reps de cada série, com as mesmas regras do treino ativo, e remove séries. Um exercício que fique sem séries sai do treino (`removeHistorySet`, uma função a mais). Remover uma série e apagar o treino pedem confirmação. O nome do treino e as séries de aquecimento não se editam aqui.
+- **Datas** em `src/domain/dates.ts`, sempre na hora de Lisboa: "16 jun 2026" e "16 jun 2026, 00:30", com os meses escritos à mão para não depender do suporte de português do telemóvel.
+- **Lista do histórico** em páginas de 30, com mais ao chegar ao fim. Cada cartão mostra o nome, a data e a hora, a duração, o volume, as séries de trabalho e os exercícios.
+- **Detalhe do exercício** (`app/exercise/[id].tsx`): abre-se tocando num exercício da biblioteca, no detalhe de um treino ou numa sessão. Mostra:
+  - as "Melhores marcas": o peso máximo e o melhor 1RM estimado, cada um com a data em que foi atingido pela primeira vez (`bestMarks`, no domínio). Ao contrário dos PRs, a primeira série conta;
+  - o gráfico de linha do melhor e1RM por sessão (`react-native-svg`, já na Stack);
+  - as sessões, da mais recente para a mais antiga, só com as séries de trabalho.
+- **O rank no detalhe do exercício** fica para a Tarefa 11, que traz o peso corporal e a tabela.
+- **Arquivar um exercício** faz-se no detalhe do exercício, com confirmação. Nenhuma tarefa anterior tinha posto este botão na app. O exercício deixa de aparecer na biblioteca e na escolha de exercícios, e o histórico mantém-se.
+- **`exerciseHistory` só conta treinos terminados.** O treino em curso fica de fora. O resumo do fim do treino passou a usar esta função, em vez de uma consulta igual escrita à parte.
+
 ## Correção: `expo-sqlite` na web
 
 - **O `expo start` falhava no bundle web** com `Unable to resolve "./wa-sqlite/wa-sqlite.wasm"`. O Android não era afetado. Para funcionar na web, o `expo-sqlite` precisa da configuração de Metro da [documentação do SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#web-setup). O novo `metro.config.js` faz duas coisas: aceita ficheiros `.wasm` como assets e envia os cabeçalhos `Cross-Origin-Embedder-Policy: credentialless` e `Cross-Origin-Opener-Policy: same-origin`, de que o `SharedArrayBuffer` precisa.

@@ -126,6 +126,12 @@ export async function listExercises(
   return matching.map(toExercise);
 }
 
+/** One exercise by id, archived or not; null if there is none. */
+export async function getExercise(db: Db, id: string): Promise<Exercise | null> {
+  const row = await db.get<ExerciseRow>(`SELECT ${COLUMNS} FROM exercises WHERE id = ?`, [id]);
+  return row ? toExercise(row) : null;
+}
+
 /** "Deleting" an exercise archives it, so workouts that used it keep its name. */
 export async function archiveExercise(db: Db, id: string): Promise<void> {
   await db.run('UPDATE exercises SET archived = 1 WHERE id = ?', [id]);

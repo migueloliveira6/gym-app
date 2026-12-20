@@ -4,6 +4,7 @@ import type { Db } from '@/db/Db';
 import {
   archiveExercise,
   createExercise,
+  getExercise,
   listExercises,
   RANKED_SEED_IDS,
   seedExercises,
@@ -155,5 +156,17 @@ describe('setRankedKey', () => {
     expect((await listExercises(db, { query: 'flyes' }))[0].rankedKey).toBe('bench');
     await setRankedKey(db, 'Dumbbell_Flyes', null);
     expect((await listExercises(db, { query: 'flyes' }))[0].rankedKey).toBeNull();
+  });
+});
+
+describe('getExercise', () => {
+  test('finds one exercise by id, archived or not; null if unknown', async () => {
+    const db = await createMemoryDb();
+    await seedExercises(db, small);
+    await archiveExercise(db, 'Pullups');
+
+    expect(await getExercise(db, 'Barbell_Squat')).toMatchObject({ name: 'Barbell Squat', archived: false });
+    expect(await getExercise(db, 'Pullups')).toMatchObject({ archived: true });
+    expect(await getExercise(db, 'nope')).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import { listExercises, type Exercise } from '@/db/repos/exercises';
@@ -65,13 +65,18 @@ function ExerciseRow({ exercise }: { exercise: Exercise }) {
     .filter(Boolean)
     .join(' · ');
   return (
-    <View style={styles.row}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={exercise.name}
+      onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })}
+      style={styles.row}
+    >
       <Text style={styles.name}>{exercise.name}</Text>
       <Text style={styles.subtitle}>
         {subtitle}
         {exercise.isCustom ? '  ·  Personalizado' : ''}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
