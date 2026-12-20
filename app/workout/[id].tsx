@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -10,6 +11,12 @@ import { useActiveWorkout, useActiveWorkoutStore } from '@/state/useActiveWorkou
 import { Button } from '@/ui/controls';
 import { ExercisePicker } from '@/ui/ExercisePicker';
 import { colors, spacing, tabularNums, touchTarget } from '@/ui/theme';
+
+/** Keeps the screen from sleeping while it is mounted (only while an active workout is shown). */
+function KeepScreenOn() {
+  useKeepAwake('active-workout');
+  return null;
+}
 
 const BODYWEIGHT_EQUIPMENT = 'body only';
 const WEIGHT_RANGE_MESSAGE = `O peso tem de estar entre 0 e ${MAX_WEIGHT_KG} kg.`;
@@ -78,6 +85,7 @@ export default function WorkoutScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding">
+      <KeepScreenOn />
       <ScrollView
         contentContainerStyle={[styles.content, restEndsAt !== null && styles.contentWithRest]}
         keyboardShouldPersistTaps="handled"

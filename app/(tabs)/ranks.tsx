@@ -38,6 +38,15 @@ export default function RanksScreen() {
       )}
       {view?.status === 'ok' && (
         <ScrollView contentContainerStyle={styles.content}>
+          {view.lifts.every((l) => l.e1rm === null) && (
+            <View style={styles.hint}>
+              <Text style={styles.hintText}>
+                Ainda não tens séries que contem para os ranks. Contam as séries concluídas de 1 a 12 reps de
+                supino, agachamento, peso morto, press militar e remada com barra.
+              </Text>
+              <Button label="Começar treino" onPress={() => router.navigate('/')} />
+            </View>
+          )}
           <View style={styles.overall} accessible accessibilityLabel={`Rank geral: ${view.overall.name}`}>
             <Text style={styles.overallLabel}>Rank geral</Text>
             <Text style={[styles.overallName, { color: LEVEL_COLORS[view.overall.level] }]}>{view.overall.name}</Text>
@@ -121,5 +130,7 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '600' },
   cardLevel: { fontSize: 16, fontWeight: '700' },
   target: { color: colors.text, fontSize: 14 },
+  hint: { backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, gap: spacing.sm },
+  hintText: { color: colors.text, fontSize: 15 },
   note: { color: colors.textMuted, fontSize: 12, marginTop: spacing.sm },
 });

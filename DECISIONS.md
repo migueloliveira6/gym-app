@@ -151,6 +151,29 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
   - Depois de importar, o treino ativo e o ecrã das Definições voltam a ler os dados.
 - **Na web (Tarefa 14):** `Alert.alert` não faz nada, por isso a importação não funciona no browser. A partilha também depende do browser.
 
+## Tarefa 13: Acabamento e APK
+
+- **Ecrã ligado:** usa-se `useKeepAwake` do `expo-keep-awake`, só enquanto o ecrã do treino ativo está aberto. Se saíres para o Início ou para o Histórico a meio de um treino, o ecrã volta a poder apagar-se. Assim gasta-se menos bateria, e o telemóvel continua a bloquear-se quando não estás a registar séries.
+- **Botão Voltar:** a navegação já se comportava como o plano pede. Voltar sai do ecrã sem descartar o treino, e o Início mostra "Retomar treino". Fica um teste para isto não se perder. Descartar continua a ser só pelo botão "Descartar", que pede confirmação.
+- **Estados vazios com ação:**
+  - Sem rotinas: explica o que é uma rotina e mostra o único botão "Nova rotina". O do cabeçalho só aparece quando já há rotinas.
+  - Sem histórico: botão "Começar treino", que leva ao Início.
+  - Ranks sem peso corporal ou sem tabela: o botão "Abrir definições" (Tarefa 11).
+  - Ranks sem séries que contem: explica o que conta e mostra "Começar treino".
+- **Mensagens de erro:** todas as que aparecem nos ecrãs já estavam em português, exceto a de quando a base de dados não abre. Essa diz agora o que fazer ("Fecha a app e volta a abri-la. Os teus dados não foram apagados.") e mostra a mensagem técnica à parte, como "Detalhe técnico: …".
+- **Ícone e splash:** uma barra com discos, no verde de destaque, sobre o fundo escuro da app.
+  - Foram gerados por `scripts/make-icons.js`, em Node puro, sem dependências novas.
+  - O ícone adaptativo fica dentro da zona segura de 66dp.
+  - A imagem do splash passou para 160dp de largura.
+  - O `assets/expo.icon` do iOS ficou como estava: a app é só para Android.
+- **Identificador Android:** `com.gymapp.treino`. **Nunca mudar**: um identificador diferente é outra app para o Android, e a nova não veria os dados da antiga.
+- **`eas.json`:**
+  - o perfil `preview` gera um APK de distribuição interna;
+  - o número de versão (`versionCode`) é guardado pelo EAS e sobe sozinho em cada build (`appVersionSource: remote` e `autoIncrement`), por isso um APK novo instala-se sempre por cima do anterior.
+- **`expo-doctor`:** passou nos 20 testes, sem problemas.
+- **APK:** o `eas-cli` não está instalado nesta máquina, e o build precisa da tua conta Expo e corre nos servidores deles. Os passos ficaram no `README.md`.
+- **README.md:** escrito em português, porque é para ti: como instalar, como atualizar sem perder dados, e como fazer e restaurar a cópia de segurança.
+
 ## Correção: `expo-sqlite` na web
 
 - **O `expo start` falhava no bundle web** com `Unable to resolve "./wa-sqlite/wa-sqlite.wasm"`. O Android não era afetado. Para funcionar na web, o `expo-sqlite` precisa da configuração de Metro da [documentação do SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#web-setup). O novo `metro.config.js` faz duas coisas: aceita ficheiros `.wasm` como assets e envia os cabeçalhos `Cross-Origin-Embedder-Policy: credentialless` e `Cross-Origin-Opener-Policy: same-origin`, de que o `SharedArrayBuffer` precisa.

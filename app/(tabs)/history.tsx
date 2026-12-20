@@ -1,11 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import { listWorkouts, type WorkoutListItem } from '@/db/repos/history';
 import { formatLisbonDate, formatLisbonDateTime } from '@/domain/dates';
 import { formatDurationShort, formatKg } from '@/domain/format';
+import { Button } from '@/ui/controls';
 import { Screen } from '@/ui/Screen';
 import { colors, spacing, tabularNums } from '@/ui/theme';
 
@@ -48,7 +49,15 @@ export default function HistoryScreen() {
         keyExtractor={(w) => w.id}
         contentContainerStyle={styles.list}
         onEndReached={loadMore}
-        ListEmptyComponent={items ? <Text style={styles.empty}>Ainda não terminaste nenhum treino.</Text> : undefined}
+        ListEmptyComponent={
+          items ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.empty}>Ainda não terminaste nenhum treino.</Text>
+              <Text style={styles.emptyHint}>Os treinos aparecem aqui quando os terminas.</Text>
+              <Button label="Começar treino" onPress={() => router.navigate('/')} />
+            </View>
+          ) : undefined
+        }
         renderItem={({ item }) => <WorkoutCard workout={item} />}
       />
     </Screen>
@@ -78,7 +87,9 @@ function WorkoutCard({ workout }: { workout: WorkoutListItem }) {
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm, paddingBottom: spacing.lg },
-  empty: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg },
+  empty: { color: colors.text, textAlign: 'center', fontSize: 16 },
+  emptyHint: { color: colors.textMuted, textAlign: 'center' },
+  emptyBox: { gap: spacing.sm, marginTop: spacing.lg, alignItems: 'center' },
   card: { backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, gap: 2 },
   title: { color: colors.text, fontSize: 17, fontWeight: '600' },
   muted: { color: colors.textMuted, fontSize: 13 },

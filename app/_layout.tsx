@@ -19,7 +19,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     openAppDb()
-      .then(setDb, (e: unknown) => setFailed(String(e)))
+      .then(setDb, (e: unknown) => setFailed(e instanceof Error ? e.message : String(e)))
       .finally(() => SplashScreen.hideAsync());
   }, []);
 
@@ -27,7 +27,8 @@ export default function RootLayout() {
     return (
       <View style={styles.error}>
         <Text style={styles.errorTitle}>Não foi possível abrir os dados da app.</Text>
-        <Text style={styles.errorDetail}>{failed}</Text>
+        <Text style={styles.errorText}>Fecha a app e volta a abri-la. Os teus dados não foram apagados.</Text>
+        <Text style={styles.errorDetail}>{`Detalhe técnico: ${failed}`}</Text>
       </View>
     );
   }
@@ -62,5 +63,6 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   error: { flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
   errorTitle: { color: colors.text, fontSize: 18, fontWeight: '600' },
+  errorText: { color: colors.text, fontSize: 15 },
   errorDetail: { color: colors.textMuted, fontSize: 13 },
 });

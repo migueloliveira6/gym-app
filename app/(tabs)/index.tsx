@@ -45,18 +45,35 @@ export default function HomeScreen() {
       {active ? <ResumeBanner workout={active} /> : <Button label="Treino vazio" onPress={() => start()} />}
       <View style={styles.sectionHeader}>
         <Text style={styles.section}>Rotinas</Text>
-        <Button label="Nova rotina" variant="secondary" onPress={() => router.push('/routine/new')} />
+        {routines && routines.length > 0 && <NewRoutineButton />}
       </View>
       <FlatList
         data={routines ?? []}
         keyExtractor={(r) => r.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={routines ? <Text style={styles.empty}>Ainda não tens rotinas.</Text> : undefined}
+        ListEmptyComponent={routines ? <NoRoutines /> : undefined}
         renderItem={({ item }) => (
           <RoutineCard routine={item} onStart={active ? undefined : () => start(item.id)} />
         )}
       />
     </Screen>
+  );
+}
+
+function NewRoutineButton() {
+  return <Button label="Nova rotina" variant="secondary" onPress={() => router.push('/routine/new')} />;
+}
+
+function NoRoutines() {
+  return (
+    <View style={styles.emptyBox}>
+      <Text style={styles.empty}>Ainda não tens rotinas.</Text>
+      <Text style={styles.emptyHint}>
+        Uma rotina guarda os exercícios, as séries e o descanso de um treino que repetes. Também podes começar um
+        treino vazio.
+      </Text>
+      <NewRoutineButton />
+    </View>
   );
 }
 
@@ -102,7 +119,9 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   section: { color: colors.text, fontSize: 20, fontWeight: '600' },
   list: { gap: spacing.sm, paddingBottom: spacing.lg },
-  empty: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg },
+  empty: { color: colors.text, textAlign: 'center', fontSize: 16 },
+  emptyHint: { color: colors.textMuted, textAlign: 'center' },
+  emptyBox: { gap: spacing.sm, marginTop: spacing.lg, alignItems: 'center' },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
