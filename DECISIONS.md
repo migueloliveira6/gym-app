@@ -1,0 +1,19 @@
+# Decisões
+
+Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava, ou em que a realidade era diferente do que o plano assumia.
+
+## Tarefa 1: Projeto base
+
+- **Expo SDK 58** (o mais recente em dez. 2026), criado com `npx create-expo-app@latest --template default`. Com o SDK 58, o `jest-expo` exige Jest 30.
+- **Rotas em `app/` na raiz.** O template atual põe as rotas em `src/app/`; o plano fixa `app/` para os ecrãs e `src/` para a lógica, por isso segui o plano. Nunca criar `src/app/`: o expo-router passaria a usá-la em vez de `app/`.
+- **Tabs nativas** (`expo-router/native-tabs`, a barra Material do Android) em vez das tabs em JavaScript, que o expo-router já marca como obsoletas. Os ícones Material (`md="home"`, etc.) exigem o **`expo-symbols`**, um módulo oficial do Expo que já vinha no template: fica como dependência extra justificada.
+- **Retirados** os módulos que só o código de exemplo do template usava: `@expo/ui`, `expo-device`, `expo-glass-effect`, `expo-image`, `expo-web-browser`.
+- **Mantidos** do template: `react-dom` e `react-native-web` (pré-visualização no browser e Tarefa 14) e `react-native-screens`, `react-native-safe-area-context`, `react-native-gesture-handler`, `react-native-reanimated` e `react-native-worklets`, de que o expo-router depende.
+- **`npm test` corre `jest` uma vez** (a documentação do Expo sugere `jest --watchAll`, que nunca termina e não serve para o ciclo de cada tarefa). `npm run typecheck` corre `tsc --noEmit`.
+- **TypeScript 6** já não inclui os `@types` sozinho: o `tsconfig.json` tem `"types": ["jest"]`, como a documentação do Expo indica.
+- **Testes** só em `tests/` (`jest.roots`). `tests/setup.ts` substitui o `react-native-safe-area-context` pelo mock oficial.
+- **Nome da app: "Treino"** (o plano não dá nome). Provisório: fácil de mudar em `app.json`.
+
+## Ideias
+
+(Ideias fora do âmbito da v1 ficam aqui, não no código.)

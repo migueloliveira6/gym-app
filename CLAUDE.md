@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-The repo currently holds only `PLAN.md` (in European Portuguese): the full spec for a personal, offline, single-user Android gym-logging app (Liftoff-style), built as Expo + TypeScript + SQLite. `PLAN.md` is the source of truth: its function signatures are contracts between tasks and must not be renamed. Update this file as the project takes shape (Task 1 creates the actual scripts).
+`PLAN.md` (in European Portuguese) is the full spec for a personal, offline, single-user Android gym-logging app (Liftoff-style), built as Expo SDK 58 + TypeScript + SQLite. It is the source of truth: its function signatures are contracts between tasks and must not be renamed. `DECISIONS.md` records every choice the plan left open; read it before changing anything it covers. Work happens on the `implement-plan` branch.
 
 ## How to work here
 
@@ -17,18 +17,23 @@ The repo currently holds only `PLAN.md` (in European Portuguese): the full spec 
 - Language: UI text in European Portuguese only. Identifiers, comments and commits in English.
 - The user codes in Python and web: keep code simple and readable.
 
-## Commands (planned, defined in Task 1)
+## Commands
 
 ```
-npm test                      # jest-expo
+npm test                      # jest once (jest-expo preset, tests live only in tests/)
 npx jest tests/domain/e1rm.test.ts   # single test file
 npx jest -t "name of test"    # single test by name
-npx tsc --noEmit              # typecheck (also exposed as npm run typecheck)
+npx tsc --noEmit              # typecheck (also npm run typecheck)
 npx expo start                # dev in Expo Go (switch to a dev build if a module requires it)
+npx expo export -p android --output-dir <tmp>   # quick check that the Android bundle compiles
+npx expo install <pkg>        # always use instead of npm install for app deps (SDK-compatible versions)
+npx expo install <pkg> -- --dev   # dev dependency (in PowerShell: "--" --dev)
 npx expo-doctor
 eas build -p android --profile preview   # APK
 npx expo export -p web        # web build for Vercel (optional Task 14)
 ```
+
+`.claude/launch.json` has an `expo-web` config for previewing in the browser pane; the web tabs render at the top, Android's at the bottom.
 
 ## Architecture
 
@@ -36,7 +41,7 @@ npx expo export -p web        # web build for Vercel (optional Task 14)
 - **`src/db/`**: `Db` interface (`run/all/get/transaction`) with an `expo-sqlite` adapter; hand-written SQL; migrations via `PRAGMA user_version`; foreign keys on. Repositories in `src/db/repos/` take a `Db` as their first argument. Tests use `better-sqlite3` in-memory behind the same interface (`tests/helpers/memoryDb.ts` → `createMemoryDb()`). Web (Task 14) adds `createWebDb()` behind the same interface; repos and migrations must not change.
 - **`src/state/activeWorkout.ts`**: zustand is only a cache. Every mutation writes to SQLite **before** updating the store, so a killed app resumes exactly via `getActiveWorkout`.
 - **`src/services/`**: `restTimer.ts` stores an absolute `endsAt` (ms epoch) in `settings.rest_ends_at` plus a local notification, never a decrementing counter. `backup.ts` handles JSON backup (v1, import is all-or-nothing in one transaction) and CSV.
-- **`app/`**: expo-router screens; they only wire domain + repos together. The active workout screen (`app/workout/[id].tsx`) is the core and must be fast one-handed.
+- **`app/`**: expo-router screens (at the repo root, not `src/app/` as current Expo templates and docs assume; never create `src/app/`). They only wire domain + repos together. Tabs use `expo-router/native-tabs` with Material icons via `expo-symbols`. Shared UI and the dark theme live in `src/ui/`; import with the `@/` alias (`@/*` → `src/*`). The active workout screen (`app/workout/[id].tsx`) is the core and must be fast one-handed.
 - **`tests/`** mirrors `src/` (`tests/domain`, `tests/db`, `tests/services`, `tests/ui`).
 
 ## Data invariants
