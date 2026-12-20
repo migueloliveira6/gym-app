@@ -1,20 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { MAX_REPS, MAX_WEIGHT_KG, type ActiveExercise, type ActiveSet } from '@/db/repos/workouts';
 import { formatDuration, formatKg } from '@/domain/format';
 import { parseDecimal } from '@/domain/parseDecimal';
 import { remainingSeconds } from '@/services/restTimer';
 import { useActiveWorkout, useActiveWorkoutStore } from '@/state/useActiveWorkout';
+import { showAlert } from '@/ui/alert';
 import { Button } from '@/ui/controls';
 import { ExercisePicker } from '@/ui/ExercisePicker';
 import { colors, spacing, tabularNums, touchTarget } from '@/ui/theme';
 
 /** Keeps the screen from sleeping while it is mounted (only while an active workout is shown). */
 function KeepScreenOn() {
-  useKeepAwake('active-workout');
+  // On the web the wake lock may be unavailable; then the screen just follows the browser.
+  useKeepAwake('active-workout', { suppressDeactivateWarnings: true });
   return null;
 }
 
@@ -56,7 +58,7 @@ export default function WorkoutScreen() {
     const message = hasCompletedSet
       ? 'As séries por concluir não ficam guardadas.'
       : 'Ainda não concluíste nenhuma série: terminar agora apaga este treino.';
-    Alert.alert('Terminar treino?', message, [
+    showAlert('Terminar treino?', message, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Terminar',
@@ -70,7 +72,7 @@ export default function WorkoutScreen() {
   }
 
   function confirmDiscard() {
-    Alert.alert('Descartar treino?', 'Perdes todas as séries deste treino.', [
+    showAlert('Descartar treino?', 'Perdes todas as séries deste treino.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Descartar',
@@ -186,7 +188,7 @@ function ExerciseBlock({
   const name = exercise.exerciseName;
 
   function confirmRemove() {
-    Alert.alert(`Remover ${name}?`, 'As séries deste exercício neste treino são apagadas.', [
+    showAlert(`Remover ${name}?`, 'As séries deste exercício neste treino são apagadas.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Remover', style: 'destructive', onPress: () => actions.removeExercise(exercise.id) },
     ]);
@@ -318,7 +320,7 @@ function SetRow({
   }
 
   function showOptions() {
-    Alert.alert(`Série ${number}`, undefined, [
+    showAlert(`Série ${number}`, undefined, [
       {
         text: set.isWarmup ? 'Série normal' : 'Aquecimento',
         onPress: () => actions.updateSet(set.id, { isWarmup: !set.isWarmup }),

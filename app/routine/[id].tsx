@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import { newId } from '@/db/ids';
 import type { Exercise } from '@/db/repos/exercises';
 import { createRoutine, deleteRoutine, getRoutine, updateRoutine, type RoutineItemInput } from '@/db/repos/routines';
 import { formatDuration } from '@/domain/format';
+import { showAlert } from '@/ui/alert';
 import { Button, Stepper } from '@/ui/controls';
 import { ExercisePicker } from '@/ui/ExercisePicker';
 import { colors, spacing, touchTarget } from '@/ui/theme';
@@ -76,7 +77,7 @@ export default function RoutineEditorScreen() {
   }
 
   function confirmDelete() {
-    Alert.alert('Apagar rotina?', 'Os treinos já feitos com esta rotina ficam no histórico.', [
+    showAlert('Apagar rotina?', 'Os treinos já feitos com esta rotina ficam no histórico.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar',

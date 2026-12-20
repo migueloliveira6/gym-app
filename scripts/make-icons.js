@@ -109,3 +109,13 @@ write('android-icon-background.png', 512, solid(512, BACKGROUND));
 write('android-icon-monochrome.png', 1024, draw(1024, { scale: 0.55, color: WHITE }));
 write('splash-icon.png', 512, draw(512, { scale: 0.9, color: ACCENT }));
 write('favicon.png', 48, draw(48, { scale: 0.86, color: ACCENT, background: BACKGROUND }));
+
+// Web app (PWA) icons, in public/. The maskable one keeps the drawing inside the 80% safe circle.
+const pub = path.join(__dirname, '..', 'public');
+const writePublic = (name, size, pixels) => {
+  fs.writeFileSync(path.join(pub, name), png(size, pixels));
+  console.log(`public/${name} ${size}x${size}`);
+};
+writePublic('icon-192.png', 192, draw(192, { scale: 0.78, color: ACCENT, background: BACKGROUND }));
+writePublic('icon-512.png', 512, draw(512, { scale: 0.78, color: ACCENT, background: BACKGROUND }));
+writePublic('icon-maskable-512.png', 512, draw(512, { scale: 0.62, color: ACCENT, background: BACKGROUND }));

@@ -21,7 +21,13 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "single",
+      "name": "Treino",
+      "shortName": "Treino",
+      "lang": "pt-PT",
+      "description": "Registo de treinos de ginásio, sem internet.",
+      "themeColor": "#0B0B0E",
+      "backgroundColor": "#0B0B0E",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

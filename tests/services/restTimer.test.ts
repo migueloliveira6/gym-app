@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import type { Db } from '@/db/Db';
 import {
   cancelRest,
@@ -137,5 +139,31 @@ test('notifications also show, with sound, while the app is open', async () => {
     shouldShowBanner: true,
     shouldShowList: true,
     shouldPlaySound: true,
+  });
+});
+
+describe('on the web', () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('startRest keeps the in-app timer, without errors and without scheduling a notification', async () => {
+    fake.failSchedule = true; // any call into expo-notifications would show up as an error or an event
+    const endsAt = await startRest(db, 90, T0);
+    expect(endsAt).toBe(T0 + 90_000);
+    expect(await restoreRest(db, T0)).toBe(endsAt);
+    expect(fake.events).toEqual([]);
+    expect(fake.scheduled).toEqual([]);
+  });
+
+  test('cancelRest and the notification setup do not touch notifications', async () => {
+    await startRest(db, 90, T0);
+    await cancelRest(db);
+    expect(await prepareRestNotifications()).toBe(false);
+    configureNotificationHandler();
+    expect(fake.events).toEqual([]);
+    expect(fake.handler).toBeNull();
+    expect(await savedEndsAt()).toBeNull();
   });
 });

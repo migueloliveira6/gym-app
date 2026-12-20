@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import { listBodyweight, MAX_BODYWEIGHT_KG, MIN_BODYWEIGHT_KG, setBodyweight } from '@/db/repos/bodyweight';
@@ -12,6 +12,7 @@ import { exportBackup, exportCsv, importBackup } from '@/services/backup';
 import { pickTextFile, shareTextFile } from '@/services/backupFiles';
 import { cancelRest, getDefaultRestSeconds, setDefaultRestSeconds } from '@/services/restTimer';
 import { useActiveWorkoutStore } from '@/state/useActiveWorkout';
+import { showAlert } from '@/ui/alert';
 import { Button, ChipPicker, Stepper } from '@/ui/controls';
 import { colors, spacing, tabularNums, touchTarget } from '@/ui/theme';
 
@@ -96,7 +97,7 @@ export default function SettingsScreen() {
     } catch {
       return setBackupMessage({ ok: false, text: INVALID_BACKUP });
     }
-    Alert.alert(
+    showAlert(
       'Importar cópia?',
       'Isto substitui todos os dados desta app (treinos, rotinas, exercícios, peso corporal e definições) pelos da cópia. Não é possível desfazer.',
       [

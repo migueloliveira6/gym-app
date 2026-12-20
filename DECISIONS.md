@@ -188,6 +188,46 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **Para a Tarefa 14:** quando a versão web for publicada (por exemplo, na Vercel), o servidor tem de enviar estes mesmos dois cabeçalhos.
 - **Também para a Tarefa 14:** na web, `Alert.alert` não faz nada (o react-native-web não o implementa). Por isso as confirmações (Terminar, Descartar, Apagar rotina) e as opções da série não aparecem no browser. No Android funcionam. A versão web vai precisar de um diálogo próprio.
 - **Erro "Requiring unknown module" no servidor de desenvolvimento** depois de acrescentar imports novos: era cache do Metro. Desaparece com `npx expo start --clear`.
+- **Ultrapassado pela Tarefa 14:** na web a app passou a usar `sql.js`. Os cabeçalhos COEP/COOP saíram do `metro.config.js` e a Vercel não precisa deles. O `Alert.alert` tem agora uma versão web (`src/ui/alert.web.ts`).
+
+## Tarefa 14: Versão web na Vercel
+
+- **Base de dados na web: `sql.js` com o ficheiro guardado no IndexedDB**, e não o `expo-sqlite` para a web. Razões:
+  - os testes do plano correm o `createWebDb` em Node, com `sql.js`;
+  - o `expo-sqlite` na web precisa dos cabeçalhos COOP/COEP e de um contexto seguro (foi isso que deu o erro "navigator.storage not available" que viste).
+  Não confirmei se o `expo-sqlite` na web já é considerado estável no SDK 58; a escolha não dependeu disso.
+  Dependências novas: `sql.js` (pedida no plano) e `@types/sql.js` (só tipos, para desenvolvimento).
+- **Como grava:**
+  - a base de dados vive em memória;
+  - depois de cada escrita fora de uma transação, e uma vez no fim de cada transação, o ficheiro inteiro é gravado no IndexedDB (base `treino`, `files`, chave `gym.db`);
+  - as leituras não gravam;
+  - o `sql.js` reabre a base de dados para a exportar, o que desliga as chaves estrangeiras. Voltam a ser ligadas logo a seguir, e há um teste para isso.
+  As migrações e os repositórios não mudaram, e a suite de migrações corre agora nos dois motores.
+- **Diferenças da web, em ficheiros `.web.ts`** (`openAppDb`, `backupFiles`, `alert`, `serviceWorker`), que o Metro só usa na web.
+  - O Android usa exatamente os ficheiros de antes, e o bundle Android não tem `sql.js` nem nada da web (verificado no export).
+  - Só o temporizador usa `Platform.OS === 'web'`, porque assim dá para o testar: na web, `startRest`, `cancelRest` e a preparação das notificações não chamam o `expo-notifications`. Fica só o contador na app.
+- **Confirmações na web:** `showAlert` (`src/ui/alert.ts`) chama o mesmo `Alert.alert` no Android; na web usa as caixas do browser (`window.confirm`). Nos menus com duas ações (as opções da série: aquecimento ou remover) pergunta por cada uma à vez.
+- **Ecrã ligado na web:** `useKeepAwake` com `suppressDeactivateWarnings`. Se o browser não tiver wake lock, não dá erro; no Android nada muda.
+- **Um separador de cada vez:** cada separador tem a sua cópia em memória, e dois abertos ao mesmo tempo apagariam as alterações um do outro. Por isso usa-se Web Locks: o segundo separador mostra o ecrã de erro, com "A app já está aberta noutro separador". Ao abrir, a app também pede ao browser para não limpar os dados sozinho (`navigator.storage.persist()`).
+- **`web.output` passou de `server` para `single`** (uma só página): a Vercel serve ficheiros estáticos e o rewrite manda todos os caminhos para `index.html`.
+  - O `public/index.html` é o modelo do HTML, com o manifesto, o fundo escuro e `lang="pt-PT"`.
+  - O `app.json` tem o nome, a língua, a descrição e as cores da web.
+- **Service worker (`public/sw.js`):**
+  - O export divide o código por ecrã. Para todos os ecrãs abrirem sem rede logo depois da primeira visita, o build corre também `scripts/web-precache.js`.
+  - Esse script lista os ficheiros de `dist/` em `precache.json` e põe um id de versão no `sw.js`. Por isso o `buildCommand` do `vercel.json` tem um passo a mais do que o plano (também existe `npm run build:web`).
+  - Páginas: primeiro a rede, a cópia guardada quando não há rede. Ficheiros em `/_expo/static/`: primeiro a cópia guardada, porque têm um hash no nome.
+  - Só se regista no build de produção.
+- **COOP/COEP:** não são precisos com `sql.js`. O `vercel.json` só põe `no-cache` no `sw.js`, para as versões novas chegarem.
+- **Ícones da PWA** em `public/` (192, 512 e maskable), gerados pelo `scripts/make-icons.js`.
+- **O que foi verificado:**
+  - No browser integrado, com o build de produção servido localmente: a app abre sem erros e um treino é criado e terminado (a pergunta "Terminar treino?" apareceu como caixa do browser).
+  - A série concluída e o descanso a contar continuam lá depois de recarregar a página.
+  - Exportar gera o `treino-AAAA-MM-DD.json`.
+- **O que não foi verificado:**
+  - O service worker não se regista no browser integrado (erro "An unknown error occurred when fetching the script", com o `sw.js` a responder 200). A lógica dele está coberta por `tests/web/serviceWorker.test.ts`, com caches e rede simulados; os testes falharam quando o `sw.js` foi estragado de propósito.
+  - Abrir em modo avião e instalar como PWA: fica por confirmar no Chrome do telemóvel, depois do deploy.
+  - Importar uma cópia na web (`<input type="file">`) não foi testado no browser.
+- **Deploy:** não foi feito, porque precisa da tua conta Vercel e publica a app. Os passos estão no `README.md`.
 
 ## Ideias
 

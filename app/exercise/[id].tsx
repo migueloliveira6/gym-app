@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import { archiveExercise, getExercise, type Exercise } from '@/db/repos/exercises';
@@ -10,6 +10,7 @@ import { formatKg } from '@/domain/format';
 import { computeRanks } from '@/domain/rankView';
 import { bestMarks, type BestMarks } from '@/domain/records';
 import { RANKED_NAMES } from '@/domain/standards';
+import { showAlert } from '@/ui/alert';
 import { Button } from '@/ui/controls';
 import { equipmentLabel, muscleLabel } from '@/ui/labels';
 import { LineChart } from '@/ui/LineChart';
@@ -68,7 +69,7 @@ export default function ExerciseDetailScreen() {
     .join(' · ');
 
   function confirmArchive() {
-    Alert.alert(
+    showAlert(
       'Arquivar exercício?',
       'Deixa de aparecer na biblioteca e quando escolhes exercícios. O histórico e os recordes mantêm-se.',
       [

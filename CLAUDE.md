@@ -30,7 +30,7 @@ npx expo install <pkg>        # always use instead of npm install for app deps (
 npx expo install <pkg> -- --dev   # dev dependency (in PowerShell: "--" --dev)
 npx expo-doctor
 eas build -p android --profile preview   # APK
-npx expo export -p web        # web build for Vercel (optional Task 14)
+npm run build:web             # web build for Vercel: expo export -p web + scripts/web-precache.js
 ```
 
 `.claude/launch.json` has an `expo-web` config for previewing in the browser pane; the web tabs render at the top, Android's at the bottom.
@@ -38,10 +38,11 @@ npx expo export -p web        # web build for Vercel (optional Task 14)
 ## Architecture
 
 - **`src/domain/`**: pure TypeScript, **no `react-native` imports**. e1RM (Epley, `r <= 12`, else `null`; rounded to 0.1 kg), volume, PR detection, rank standards/scoring, `parseDecimal` (accepts `,` and `.`), `toLisbonDate`.
-- **`src/db/`**: `Db` interface (`run/all/get/transaction`) with an `expo-sqlite` adapter; hand-written SQL; migrations via `PRAGMA user_version`; foreign keys on. Repositories in `src/db/repos/` take a `Db` as their first argument. Tests use `better-sqlite3` in-memory behind the same interface (`tests/helpers/memoryDb.ts` → `createMemoryDb()`). Web (Task 14) adds `createWebDb()` behind the same interface; repos and migrations must not change.
+- **`src/db/`**: `Db` interface (`run/all/get/transaction`) with an `expo-sqlite` adapter; hand-written SQL; migrations via `PRAGMA user_version`; foreign keys on. Repositories in `src/db/repos/` take a `Db` as their first argument. Tests use `better-sqlite3` in-memory behind the same interface (`tests/helpers/memoryDb.ts` → `createMemoryDb()`). The web app (Task 14) uses `createWebDb()` in `src/db/webDb.ts` (sql.js, saved whole to IndexedDB after each write) behind the same interface; repos and migrations must not change.
 - **`src/state/activeWorkout.ts`**: zustand is only a cache. Every mutation writes to SQLite **before** updating the store, so a killed app resumes exactly via `getActiveWorkout`.
 - **`src/services/`**: `restTimer.ts` stores an absolute `endsAt` (ms epoch) in `settings.rest_ends_at` plus a local notification, never a decrementing counter. `backup.ts` handles JSON backup (v1, import is all-or-nothing in one transaction) and CSV.
 - **`app/`**: expo-router screens (at the repo root, not `src/app/` as current Expo templates and docs assume; never create `src/app/`). They only wire domain + repos together. Tabs use `expo-router/native-tabs` with Material icons via `expo-symbols`. Shared UI and the dark theme live in `src/ui/`; import with the `@/` alias (`@/*` → `src/*`). The active workout screen (`app/workout/[id].tsx`) is the core and must be fast one-handed.
+- **Web-only behaviour** lives in `.web.ts` siblings (`openAppDb`, `backupFiles`, `alert`, `serviceWorker`): Metro picks them on web, while Android and jest use the plain file. Use `showAlert` from `@/ui/alert`, never `Alert.alert` directly (it does nothing on web). The PWA files are in `public/` (`index.html` template, `manifest.json`, `sw.js`).
 - **`tests/`** mirrors `src/` (`tests/domain`, `tests/db`, `tests/services`, `tests/ui`).
 
 ## Data invariants

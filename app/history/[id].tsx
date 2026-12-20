@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import {
@@ -15,6 +15,7 @@ import { MAX_REPS, MAX_WEIGHT_KG, updateSet } from '@/db/repos/workouts';
 import { formatLisbonDateTime } from '@/domain/dates';
 import { formatDurationShort, formatKg } from '@/domain/format';
 import { parseDecimal } from '@/domain/parseDecimal';
+import { showAlert } from '@/ui/alert';
 import { Button, IconButton } from '@/ui/controls';
 import { colors, spacing, tabularNums, touchTarget } from '@/ui/theme';
 
@@ -42,7 +43,7 @@ export default function WorkoutDetailScreen() {
   }
 
   function confirmDelete() {
-    Alert.alert('Apagar treino?', 'Os recordes e os ranks voltam a ser calculados sem ele. Não dá para desfazer.', [
+    showAlert('Apagar treino?', 'Os recordes e os ranks voltam a ser calculados sem ele. Não dá para desfazer.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar',
@@ -151,7 +152,7 @@ function EditableSet({
   }
 
   function confirmRemove() {
-    Alert.alert(`Remover a série ${number}?`, 'Os recordes e os ranks voltam a ser calculados sem ela.', [
+    showAlert(`Remover a série ${number}?`, 'Os recordes e os ranks voltam a ser calculados sem ela.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Remover',

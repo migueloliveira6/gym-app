@@ -37,6 +37,29 @@ Em **Definições** (botão no Início ou nos Ranks), na secção "Cópia de seg
 
 Para passar os dados para um telemóvel novo: exporta a cópia no antigo, instala a app no novo e importa a cópia lá.
 
+## Versão web
+
+A mesma app num endereço, para usar no browser ou instalar como app. A versão principal continua a ser a do Android.
+
+- **Publicar na Vercel:** em vercel.com, cria um projeto novo e importa o repositório do GitHub. O `vercel.json` já diz como construir a app e onde fica o resultado, por isso não precisas de configurar nada nem de nenhum segredo. Cada push para `main` publica a versão de produção, e cada branch tem uma pré-visualização. Em alternativa, pela linha de comandos:
+
+  ```
+  npm install -g vercel
+  vercel login
+  vercel --prod
+  ```
+
+- **Instalar no Android:** abre o endereço no Chrome, depois menu ⋮ → "Instalar app" (ou "Adicionar ao ecrã principal").
+- **Sem internet:** depois da primeira visita, a app abre sem rede.
+- **Dados:** ficam no browser, separados dos do telemóvel. Para passar dados entre o APK e a web, usa a cópia de segurança: exporta num lado e importa no outro. Limpar os dados do site no browser apaga-os.
+- **Diferenças em relação ao Android:**
+  - não há notificação no fim do descanso, só o contador na app;
+  - o ecrã só fica ligado se o browser o permitir;
+  - exportar descarrega um ficheiro;
+  - as confirmações usam as caixas do browser;
+  - só pode estar aberta num separador de cada vez.
+- **Testar o build localmente:** corre `npm run build:web` e serve a pasta `dist` com um servidor estático que devolva `index.html` para qualquer caminho.
+
 ## Desenvolvimento
 
 ```
@@ -48,4 +71,4 @@ npx tsc --noEmit        # verificação de tipos
 
 - O plano da app está em `PLAN.md`, e as decisões tomadas durante a implementação em `DECISIONS.md`.
 - Os limiares dos ranks afinam-se em `src/domain/standards.ts`.
-- O ícone e o splash são gerados por `node scripts/make-icons.js`.
+- O ícone, o splash e os ícones da versão web são gerados por `node scripts/make-icons.js`.

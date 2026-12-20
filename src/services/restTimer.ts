@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
 import type { Db } from '@/db/Db';
 import { deleteSetting, getSetting, setSetting } from '@/db/repos/settings';
@@ -69,6 +70,7 @@ export async function setDefaultRestSeconds(db: Db, seconds: number): Promise<vo
  * until a channel exists). Asks only while the person has not answered. Returns whether allowed.
  */
 export async function prepareRestNotifications(): Promise<boolean> {
+  if (!notificationsAvailable()) return false;
   try {
     await Notifications.setNotificationChannelAsync(REST_CHANNEL_ID, {
       name: 'Descanso',
@@ -86,6 +88,7 @@ export async function prepareRestNotifications(): Promise<boolean> {
 
 /** Lets the end-of-rest notification show and ring while the app is open too. */
 export function configureNotificationHandler(): void {
+  if (!notificationsAvailable()) return;
   try {
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
@@ -96,11 +99,17 @@ export function configureNotificationHandler(): void {
       }),
     });
   } catch {
-    // Not available on this platform (e.g. web): the in-app countdown is enough.
+    // Not available on this platform: the in-app countdown is enough.
   }
 }
 
+/** On the web the rest is only the in-app countdown: no local notifications there. */
+function notificationsAvailable(): boolean {
+  return Platform.OS !== 'web';
+}
+
 async function quietly(action: () => Promise<unknown>) {
+  if (!notificationsAvailable()) return;
   try {
     await action();
   } catch {

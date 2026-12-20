@@ -8,10 +8,12 @@ import type { Db } from '@/db/Db';
 import { DbProvider } from '@/db/DbContext';
 import { openAppDb } from '@/db/openAppDb';
 import { configureNotificationHandler } from '@/services/restTimer';
+import { registerServiceWorker } from '@/services/serviceWorker';
 import { colors, navigationTheme, spacing } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
 configureNotificationHandler();
+registerServiceWorker();
 
 export default function RootLayout() {
   const [db, setDb] = useState<Db | null>(null);
