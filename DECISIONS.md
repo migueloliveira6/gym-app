@@ -34,6 +34,16 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **Restrições extra no esquema**: `CHECK` nos campos 0/1 e em `ranked_key`, `UNIQUE` em `bodyweight_log.date` (um registo por dia), `ON DELETE CASCADE` de treino → exercícios do treino → séries, e índices nas chaves estrangeiras mais usadas.
 - **O adaptador `createExpoDb` tem testes** contra um falso `SQLiteDatabase` com o mesmo SQLite em memória, porque o módulo nativo do expo-sqlite não corre no Jest.
 
+## Tarefa 5: Exercícios (dados)
+
+- **Fonte:** `dist/exercises.json` do repositório `yuhonas/free-exercise-db` (licença **Unlicense**, domínio público), copiado a 20 dez. 2026: 897 exercícios. Ficaram só `id`, `name`, `muscleGroup` (o primeiro músculo principal) e `equipment`. Todas as linhas, incluindo alongamentos e cardio, para não escolher dados à mão.
+- **Os nomes dos exercícios ficam em inglês**, como vêm na base: traduzi-los seria inventar dados. Os músculos e o equipamento são listas fixas e pequenas, por isso a interface mostra-os em português (Tarefa 6).
+- **Exercícios ligados aos ranks:** supino `Barbell_Bench_Press_-_Medium_Grip`, agachamento `Barbell_Squat` (o `Barbell_Full_Squat` é o agachamento profundo), peso morto `Barbell_Deadlift`, press militar `Standing_Military_Press` (em pé; o `Barbell_Shoulder_Press` é sentado) e remada `Bent_Over_Barbell_Row`.
+- **A semente só insere o que falta** e nunca altera linhas já existentes, para não desfazer o que o utilizador mudou (arquivar, ligar ou desligar ranks). Se a base já tem pelo menos tantos exercícios da semente como o ficheiro, não faz nada, para o arranque ser rápido.
+- **Nome repetido** compara sem distinguir maiúsculas e só com exercícios não arquivados: o nome de um exercício arquivado pode voltar a ser usado. Nome vazio lança `Error('invalid_name')`.
+- **A pesquisa ignora maiúsculas e acentos** ("elevacao" encontra "Elevação"), com uma tabela fixa de acentos em `src/domain/text.ts` em vez de `String.normalize`, que depende do suporte Intl do motor JavaScript.
+- **IDs:** `src/db/ids.ts` gera UUID v4 com `crypto.getRandomValues` quando existe, senão com `Math.random`. Chega para uma base local de um só utilizador e evita mais uma dependência.
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
