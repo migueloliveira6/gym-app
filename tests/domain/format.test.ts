@@ -1,4 +1,14 @@
-import { formatDuration } from '@/domain/format';
+import { formatDuration, formatKg } from '@/domain/format';
+
+test.each([
+  [80, '80'],
+  [82.5, '82,5'],
+  [101.3, '101,3'],
+  [0, '0'],
+  [1250.25, '1250,25'],
+])('formatKg(%p) is %p', (kg, text) => {
+  expect(formatKg(kg)).toBe(text);
+});
 
 test.each([
   [0, '0:00'],

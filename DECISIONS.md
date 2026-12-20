@@ -65,6 +65,27 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **Neste passo, o Início só lista e edita rotinas.** Iniciar um treino tocando numa rotina, e o botão "Treino vazio", chegam na Tarefa 8.
 - **Escolher exercícios** usa um ecrã de pesquisa (`src/ui/ExercisePicker.tsx`), que a Tarefa 8 reutiliza no treino ativo.
 
+## Tarefa 8: Treino ativo
+
+- **Descanso por exercício sem coluna nova.** A tabela `workout_exercises` do plano não tem descanso. O treino ativo vai buscá-lo à rotina de onde veio (o mesmo exercício nessa rotina); fora de uma rotina fica `null` e a Tarefa 9 usa o descanso por defeito.
+- **Nome de um treino sem rotina: "Treino livre".**
+- **"Adicionar série" copia a série imediatamente anterior do mesmo bloco**, mesmo que seja uma série vazia criada pela rotina (0 × 0), como o plano diz. A primeira série de um bloco copia a primeira série válida da última sessão.
+- **Regras do ✓:** as reps têm de ser um inteiro de 1 a 100. O peso tem de ser maior que 0, **exceto em exercícios de peso corporal** (equipamento "Peso corporal", como as barras): aí o peso vazio conta como 0. Sem esta exceção não se podiam registar barras, que o plano diz que se registam.
+- **Cada valor é gravado enquanto se escreve** (quando é válido), não só ao sair do campo: fechar a app a meio de uma série não perde nada. O ✓ usa os valores que estão no ecrã.
+- **Valores absurdos** (mais de 1000 kg, mais de 100 reps, reps com vírgula) não são gravados: o campo fica a vermelho com uma mensagem.
+- **Tocar na coluna "Anterior" copia** esse peso e essas reps para a série, para registar mais depressa.
+- **Tocar no número da série** abre as opções "Aquecimento" (ou "Série normal") e "Remover série". As séries de aquecimento aparecem com "A" e não contam na numeração.
+- **Reordenar exercícios** com os botões ↑ e ↓ (sem arrastar). `reorderExercises` com uma lista que não seja exatamente a dos exercícios do treino lança `Error('invalid_order')`.
+- **Nota por exercício** no treino (`updateExerciseNote`, função extra além das do plano). A nota vazia fica `NULL`.
+- **Terminar:** além das séries por concluir, saem os exercícios que ficam sem séries. Se não houver nenhuma série concluída, a confirmação avisa que o treino vai ser apagado.
+- **`completeSet` recusa uma série sem reps** (`Error('invalid_set')`), além da verificação no ecrã.
+- **`WorkoutSummary`** tem duração, volume, séries de trabalho concluídas, número de exercícios e os PRs batidos neste treino (exercício, tipo, peso e reps). As subidas de rank juntam-se na Tarefa 11.
+- **O ecrã de resumo** (`app/summary.tsx`) lê o resumo do store e só tem "Voltar ao início".
+- **O store relê o treino da base de dados depois de cada gravação** (em vez de alterar o estado à mão), e publica tudo numa só atualização. Assim o que se vê é sempre o que está gravado. Se a gravação falha, o store fica como estava.
+- **Limitação conhecida:** `lastPerformance` só devolve séries válidas, como o plano pede, e uma série válida tem peso maior que 0. Por isso os exercícios de peso corporal não mostram "Anterior".
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
+
+- Mostrar "Anterior" também nos exercícios de peso corporal (séries com 0 kg).
