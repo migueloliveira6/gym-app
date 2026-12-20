@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-`PLAN.md` (in European Portuguese) is the full spec for a personal, offline, single-user Android gym-logging app (Liftoff-style), built as Expo SDK 58 + TypeScript + SQLite. It is the source of truth: its function signatures are contracts between tasks and must not be renamed. `DECISIONS.md` records every choice the plan left open; read it before changing anything it covers. Work happens on the `implement-plan` branch.
+`PLAN.md` (in European Portuguese) is the full spec for a personal, offline, single-user Android gym-logging app (Liftoff-style), built as Expo SDK 58 + TypeScript + SQLite. It is the source of truth: its function signatures are contracts between tasks and must not be renamed. `DECISIONS.md` records every choice the plan left open; read it before changing anything it covers. All 14 tasks are done and merged into `main`, which is pushed to GitHub (`origin`, public repo). Pushes to `main` deploy the web version once the repo is linked to Vercel.
 
 ## How to work here
 
-- Implement `PLAN.md` tasks **in order, one at a time**; never write code for a later task early. Stop after Tasks 3, 8, 13 and 14 to show the user what works.
+- For new work, branch off `main`; the user decides when to merge and push.
 - Per-task cycle: write the listed tests and see them fail for the right reason → implement the minimum → `npm test` and `npx tsc --noEmit` → small commit, imperative English message.
 - If an ambiguity changes what the user sees in the app, ask. Otherwise decide and record it in `DECISIONS.md`. Where an Expo/library API differs from the plan, follow current official docs and note the difference in `DECISIONS.md`.
 - Out-of-scope ideas go to an "Ideias" list in `DECISIONS.md`, not into code.
