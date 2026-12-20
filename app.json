@@ -36,7 +36,6 @@
       "expo-sqlite"
     ],
     "experiments": {
-      "typedRoutes": true,
       "reactCompiler": true
     },
     "backgroundColor": "#0B0B0E"

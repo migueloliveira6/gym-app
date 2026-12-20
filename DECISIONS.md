@@ -44,6 +44,16 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **A pesquisa ignora maiúsculas e acentos** ("elevacao" encontra "Elevação"), com uma tabela fixa de acentos em `src/domain/text.ts` em vez de `String.normalize`, que depende do suporte Intl do motor JavaScript.
 - **IDs:** `src/db/ids.ts` gera UUID v4 com `crypto.getRandomValues` quando existe, senão com `Math.random`. Chega para uma base local de um só utilizador e evita mais uma dependência.
 
+## Tarefa 6: Biblioteca de exercícios (ecrã)
+
+- **Os ecrãs recebem a base de dados por contexto** (`DbProvider` e `useDb()` em `src/db/DbContext.tsx`), para os testes lhes darem uma base em memória.
+- **Arranque:** `app/_layout.tsx` chama `openAppDb()` (`src/db/openAppDb.ts`), que abre `gym.db`, liga o modo WAL, migra e semeia uma única vez por arranque, com o splash visível até acabar. Se falhar, mostra uma mensagem de erro em vez de um ecrã em branco.
+- **Filtros por músculo e por equipamento** são duas filas de botões (um selecionado de cada vez; tocar outra vez limpa o filtro), com os nomes em português (`src/ui/labels.ts`).
+- **O formulário "Novo exercício"** pede nome e músculo principal (obrigatórios), equipamento e rank (opcionais). Guardar volta à lista, que se recarrega ao voltar a ficar visível.
+- **Rotas tipadas do Expo desligadas** (`experiments.typedRoutes`): os tipos só se geram ao correr `expo start`, e o `tsc --noEmit` do ciclo de cada tarefa falhava sempre que havia uma rota nova.
+- **Testes de UI usam `renderRouter`** do `expo-router/testing-library`, com as rotas reais e a navegação a funcionar. O teste de fumaça passou a usá-lo também, porque os ecrãs precisam de router e base de dados.
+- **Componentes partilhados** em `src/ui/controls.tsx` (`Button`, `Chip`, `ChipPicker`), todos com pelo menos 48 dp de altura.
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
