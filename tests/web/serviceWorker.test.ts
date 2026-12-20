@@ -57,10 +57,11 @@ function startWorker(site: Record<string, string>) {
       return undefined;
     },
   };
+  const skipWaiting = jest.fn();
   const self = {
     location: new URL(ORIGIN),
     addEventListener: (type: string, fn: (event: unknown) => void) => (listeners[type] = fn),
-    skipWaiting: () => undefined,
+    skipWaiting,
     clients: { claim: async () => undefined },
   };
   vm.runInNewContext(SOURCE, { self, caches, fetch: fakeFetch, URL, console });
@@ -79,6 +80,7 @@ function startWorker(site: Record<string, string>) {
   return {
     stores,
     network,
+    skipWaiting,
     lifecycle,
     request,
     goOffline: () => (online = false),
@@ -139,6 +141,14 @@ describe('service worker (public/sw.js)', () => {
     await sw.lifecycle('install');
     await sw.lifecycle('activate');
     expect([...sw.stores.keys()]).toEqual(['treino-files']);
+  });
+
+  test('a new version waits for the open app to close, so an open page keeps its own saved files', async () => {
+    // Taking over at once would delete the old version's files while its page still needs them:
+    // a screen not opened yet would ask for an old file the site no longer has.
+    const sw = startWorker(SITE);
+    await sw.lifecycle('install');
+    expect(sw.skipWaiting).not.toHaveBeenCalled();
   });
 
   test('requests to other sites are left alone', async () => {

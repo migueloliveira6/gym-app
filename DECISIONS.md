@@ -217,6 +217,7 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
   - Esse script lista os ficheiros de `dist/` em `precache.json` e põe um id de versão no `sw.js`. Por isso o `buildCommand` do `vercel.json` tem um passo a mais do que o plano (também existe `npm run build:web`).
   - Páginas: primeiro a rede, a cópia guardada quando não há rede. Ficheiros em `/_expo/static/`: primeiro a cópia guardada, porque têm um hash no nome.
   - Só se regista no build de produção.
+  - Uma versão nova só toma conta quando todas as janelas da app estão fechadas (sem `skipWaiting`). Se tomasse conta logo, apagaria os ficheiros da versão antiga enquanto uma página dela ainda está aberta, e um ecrã ainda não visitado falharia. Encontrado na revisão final.
 - **COOP/COEP:** não são precisos com `sql.js`. O `vercel.json` só põe `no-cache` no `sw.js`, para as versões novas chegarem.
 - **Ícones da PWA** em `public/` (192, 512 e maskable), gerados pelo `scripts/make-icons.js`.
 - **O que foi verificado:**

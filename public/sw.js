@@ -5,6 +5,8 @@
 //  - Pages: network first, the saved copy when offline (every route is the same index.html).
 //  - Files under /_expo/static/ have a hash in their name and never change: saved copy first.
 //  - Anything else from this site: network first, the saved copy when offline.
+//  - A new version waits until every window of the app is closed before it takes over: an open
+//    page of the old version still needs the old files, which the new version deletes.
 const CACHE = 'treino-files';
 
 async function saveAppFiles() {
@@ -20,16 +22,12 @@ async function saveAppFiles() {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(saveAppFiles());
-  self.skipWaiting();
 });
 
-// Drops the files of older versions.
+// Drops the files of older versions (no page of theirs is open any more).
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))),
   );
 });
 

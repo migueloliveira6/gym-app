@@ -51,6 +51,7 @@ A mesma app num endereço, para usar no browser ou instalar como app. A versão 
 
 - **Instalar no Android:** abre o endereço no Chrome, depois menu ⋮ → "Instalar app" (ou "Adicionar ao ecrã principal").
 - **Sem internet:** depois da primeira visita, a app abre sem rede.
+- **Versões novas:** depois de publicares uma versão nova, ela chega quando fechas a app por completo (todos os separadores, ou deslizar a app instalada para fora dos recentes) e a voltas a abrir.
 - **Dados:** ficam no browser, separados dos do telemóvel. Para passar dados entre o APK e a web, usa a cópia de segurança: exporta num lado e importa no outro. Limpar os dados do site no browser apaga-os.
 - **Diferenças em relação ao Android:**
   - não há notificação no fim do descanso, só o contador na app;
