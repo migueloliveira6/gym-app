@@ -125,6 +125,32 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **Rank no detalhe do exercício:** num exercício ligado a um rank aparece "Rank de Supino: Ouro", quando há peso corporal e tabela.
 - **Os nomes dos cinco exercícios com rank** passaram para o domínio (`RANKED_NAMES`, em `standards.ts`). `RANKED_LABELS`, da interface, aponta para eles.
 
+## Tarefa 12: Cópia de segurança e CSV
+
+- **Dependências novas:** `expo-sharing`, `expo-document-picker` e `expo-file-system`, todas na lista do CLAUDE.md. O `expo install` juntou o plugin `expo-sharing` ao `app.json`.
+- **API de ficheiros do SDK 58:** o plano não a fixava. Usa-se a API nova, com `new File(Paths.cache, nome)` e os métodos `create`, `write` e `text`, e não a API `legacy`. Está em `src/services/backupFiles.ts`, separada de `backup.ts`, que fica só com dados e SQL. Os testes de interface substituem este ficheiro por uma versão falsa.
+- **O que vai na cópia:** as 8 tabelas, com as colunas escritas explicitamente, exceto `rest_ends_at`, que diz respeito ao momento e não aos dados. Importar uma cópia cancela também o descanso que estiver a decorrer.
+- **O que a importação recusa,** sempre com `invalid_backup` e sem alterar nada:
+  - versão diferente de 1, ou uma tabela em falta ou que não é lista;
+  - um valor do tipo errado;
+  - um peso fora de 0–1000 kg ou reps fora de 0–100, os mesmos limites de quando se escreve;
+  - um peso corporal fora de 20–400 kg;
+  - qualquer erro da base de dados (referência partida, id repetido): a transação é anulada.
+  Primeiro valida-se o ficheiro todo, depois apaga-se e insere-se tudo numa única transação.
+- **CSV:**
+  - só séries concluídas de treinos terminados (o treino em curso fica de fora);
+  - por ordem de treino, depois de exercício, depois de série;
+  - data de Lisboa; `set` conta a partir de 1 dentro de cada exercício; `warmup` é 0 ou 1;
+  - decimais com ponto, para as folhas de cálculo lerem bem;
+  - entre aspas os campos com vírgula, aspas ou quebra de linha, com as aspas duplicadas.
+- **Nomes dos ficheiros:** `treino-AAAA-MM-DD.json` e `treino-AAAA-MM-DD.csv`.
+- **Escolha do ficheiro a importar:** aceita qualquer tipo (`*/*`), porque um JSON que passou por outra app pode voltar como `text/plain`. Quem decide é o conteúdo.
+- **Na interface:**
+  - Um ficheiro que nem é JSON é recusado logo, sem pedir confirmação.
+  - Um JSON pede confirmação ("Importar cópia?", a avisar que substitui tudo e não se pode desfazer). Só depois se valida e importa.
+  - Depois de importar, o treino ativo e o ecrã das Definições voltam a ler os dados.
+- **Na web (Tarefa 14):** `Alert.alert` não faz nada, por isso a importação não funciona no browser. A partilha também depende do browser.
+
 ## Correção: `expo-sqlite` na web
 
 - **O `expo start` falhava no bundle web** com `Unable to resolve "./wa-sqlite/wa-sqlite.wasm"`. O Android não era afetado. Para funcionar na web, o `expo-sqlite` precisa da configuração de Metro da [documentação do SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#web-setup). O novo `metro.config.js` faz duas coisas: aceita ficheiros `.wasm` como assets e envia os cabeçalhos `Cross-Origin-Embedder-Policy: credentialless` e `Cross-Origin-Opener-Policy: same-origin`, de que o `SharedArrayBuffer` precisa.
