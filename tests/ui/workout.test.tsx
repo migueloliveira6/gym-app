@@ -208,6 +208,25 @@ describe('one exercise at a time', () => {
     expect(await screen.findByText('Dumbbell Flyes')).toBeTruthy(); // and on to the next exercise
   });
 
+  test("the first time, the reps come from the routine and only the weight is missing", async () => {
+    const db = await openTwo();
+    expect([values('kg', S1), values('Reps', S1)]).toEqual(['', '5']);
+    expect(screen.getAllByText('5 reps')).toHaveLength(2); // both sets in the list
+    expect(await savedSets(db)).toEqual([[0, 0, false], [0, 0, false]]); // only a suggestion so far
+
+    await press(`Concluir ${S1}`);
+    expect(await screen.findByText('Falta o peso.')).toBeTruthy();
+    await type(`kg, ${S1} (em falta)`, '60');
+    await press(`Concluir ${S1}`);
+    await waitFor(async () => expect((await savedSets(db))[0]).toEqual([60, 5, true]));
+  });
+
+  test("a bodyweight exercise with the routine's reps takes one tap", async () => {
+    const db = await openWorkout(PULLUPS);
+    await press('Concluir série 1, Pullups');
+    await waitFor(async () => expect((await savedSets(db))[0]).toEqual([0, 5, true]));
+  });
+
   test("the first set suggests last time's values, and tapping them copies them", async () => {
     const db = await createSeededDb();
     await logWorkout(db, daysAgo(3), [[SQUAT, [[80, 5], [85, 3]]]]);
@@ -229,9 +248,9 @@ describe('one exercise at a time', () => {
     await press('Menos peso');
     await press('Mais reps');
     await press('Mais reps');
-    await waitFor(async () => expect((await savedSets(db))[0]).toEqual([2.5, 2, false]));
+    await waitFor(async () => expect((await savedSets(db))[0]).toEqual([2.5, 7, false])); // from the routine's 5
     for (let i = 0; i < 3; i++) await press('Menos peso');
-    for (let i = 0; i < 3; i++) await press('Menos reps');
+    for (let i = 0; i < 7; i++) await press('Menos reps');
     expect([values('kg', S1), values('Reps', S1)]).toEqual(['0', '1']);
     await waitFor(async () => expect((await savedSets(db))[0]).toEqual([0, 1, false]));
   });
@@ -355,6 +374,16 @@ describe('one exercise at a time', () => {
     await waitFor(async () => expect((await savedSets(db))[0]).toEqual([95, 5, true]));
     await press('Continuar');
     expect(await screen.findByText('A seguir, série 2 de 2')).toBeTruthy(); // the rest is still on
+  });
+
+  test('the rest before an exercise done for the first time shows its reps', async () => {
+    const db = await openTwo(120);
+    await doSet(S1, '100', '5');
+    await skipRest();
+    await press(`Concluir ${S2}`);
+    expect(await screen.findByText('A seguir, série 1 de 1')).toBeTruthy();
+    expect(screen.getByText('12 reps')).toBeTruthy();
+    expect(await savedSets(db, 1)).toEqual([[0, 0, false]]);
   });
 
   test('during a rest you can do another exercise, and tapping the countdown goes back to it', async () => {

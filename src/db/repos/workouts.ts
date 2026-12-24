@@ -26,6 +26,8 @@ export type ActiveExercise = {
   note: string | null;
   /** Rest from the routine the workout started from; null when it did not come from one. */
   restSeconds: number | null;
+  /** Reps per set from the same routine, to suggest when there is no history; null as above. */
+  targetReps: number | null;
   sets: ActiveSet[];
 };
 
@@ -152,15 +154,10 @@ export async function getActiveWorkout(db: Db): Promise<ActiveWorkout | null> {
     note: string | null;
     name: string;
     equipment: string | null;
-    rest_seconds: number | null;
   }>(
-    `SELECT we.id, we.exercise_id, we.position, we.note, e.name, e.equipment,
-            (SELECT re.rest_seconds FROM routine_exercises re
-              WHERE re.routine_id = w.routine_id AND re.exercise_id = we.exercise_id
-              ORDER BY re.position LIMIT 1) AS rest_seconds
+    `SELECT we.id, we.exercise_id, we.position, we.note, e.name, e.equipment
      FROM workout_exercises we
      JOIN exercises e ON e.id = we.exercise_id
-     JOIN workouts w ON w.id = we.workout_id
      WHERE we.workout_id = ?
      ORDER BY we.position`,
     [workout.id],
@@ -172,6 +169,17 @@ export async function getActiveWorkout(db: Db): Promise<ActiveWorkout | null> {
      ORDER BY s.position`,
     [workout.id],
   );
+  const routineItems = await db.all<{ exercise_id: string; target_reps: number; rest_seconds: number }>(
+    'SELECT exercise_id, target_reps, rest_seconds FROM routine_exercises WHERE routine_id = ? ORDER BY position',
+    [workout.routine_id],
+  );
+  /** The routine's line for a block. An exercise that is there twice is matched in order. */
+  const planFor = (index: number) => {
+    const exerciseId = exercises[index].exercise_id;
+    const lines = routineItems.filter((r) => r.exercise_id === exerciseId);
+    const before = exercises.slice(0, index).filter((e) => e.exercise_id === exerciseId).length;
+    return lines[before] ?? lines[0];
+  };
 
   return {
     id: workout.id,
@@ -179,14 +187,15 @@ export async function getActiveWorkout(db: Db): Promise<ActiveWorkout | null> {
     name: workout.name,
     startedAt: workout.started_at,
     notes: workout.notes,
-    exercises: exercises.map((e) => ({
+    exercises: exercises.map((e, index) => ({
       id: e.id,
       exerciseId: e.exercise_id,
       exerciseName: e.name,
       equipment: e.equipment,
       position: e.position,
       note: e.note,
-      restSeconds: e.rest_seconds,
+      restSeconds: planFor(index)?.rest_seconds ?? null,
+      targetReps: planFor(index)?.target_reps ?? null,
       sets: sets
         .filter((s) => s.workout_exercise_id === e.id)
         .map((s) => ({ id: s.id, position: s.position, ...toSetInput(s) })),

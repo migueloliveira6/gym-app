@@ -116,7 +116,7 @@ Mostra **um exercício de cada vez**.
 Regras:
 
 - **− e +** mudam 2,5 kg e 1 rep **(minha)**. O peso não desce de 0 nem as reps de 1. Para outro valor, toca-se no número e escreve-se, com vírgula ou ponto.
-- **Valores sugeridos (minha).** Uma série ainda vazia aparece preenchida, num tom apagado, com os valores da última série de trabalho que fizeste neste exercício hoje. Se for a primeira, com os da mesma série da última vez. Se está certo, basta o ✓. Se não, − e + partem desses valores. Uma sugestão só fica gravada com o ✓ ou quando lhe mexes. Sem histórico, fica vazia e tem de se preencher.
+- **Valores sugeridos (minha).** Uma série ainda vazia aparece preenchida, num tom apagado, com os valores da última série de trabalho que fizeste neste exercício hoje. Se for a primeira, com os da mesma série da última vez. Se está certo, basta o ✓. Se não, − e + partem desses valores. Uma sugestão só fica gravada com o ✓ ou quando lhe mexes. Sem histórico, as reps são as da rotina e o peso tem de se preencher; sem rotina, fica vazia.
 - O ✓ grava o que está no ecrã, com as regras e mensagens de erro atuais. Nos exercícios de peso corporal, o peso pode ficar a 0.
 - Tocar em "da última vez" copia esses valores, como hoje.
 - Tocar numa série da lista de cima seleciona-a. Numa já feita, corrigem-se os valores ali mesmo e o ✓ passa a "Desfazer".

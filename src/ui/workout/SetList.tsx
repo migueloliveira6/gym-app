@@ -2,8 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, type ScrollViewInstance } from 'react-native';
 
 import type { ActiveExercise } from '@/db/repos/workouts';
-import { formatKg } from '@/domain/format';
-import { setTitle, shownValues } from '@/domain/workoutFlow';
+import { setTitle, shownValues, valuesText } from '@/domain/workoutFlow';
 
 import { Icon } from '../Icon';
 import { Text } from '../Text';
@@ -35,7 +34,6 @@ export function SetList({
         const title = setTitle(exercise, set.id);
         const done = set.completedAt !== null;
         const current = set.id === selectedId;
-        const { weightKg, reps } = shownValues(exercise, set, previous);
         const quiet = !done && !current;
         return (
           <Pressable
@@ -50,7 +48,7 @@ export function SetList({
               {title.replace('Aquecimento', 'Aquec.')}
             </Text>
             <Text size={17} weight={quiet ? 500 : 600} color={quiet ? colors.sageMuted : colors.ink} tabular style={styles.values}>
-              {weightKg === null && reps === null ? 'por fazer' : `${formatKg(weightKg ?? 0)} kg × ${reps ?? 0}`}
+              {valuesText(shownValues(exercise, set, previous)) ?? 'por fazer'}
             </Text>
             {current && (
               <Text size={14} weight={700} color={colors.ink}>

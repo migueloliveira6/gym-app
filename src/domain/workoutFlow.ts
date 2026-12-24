@@ -1,5 +1,7 @@
 import type { ActiveExercise, ActiveSet } from '@/db/repos/workouts';
 
+import { formatKg } from './format';
+
 /**
  * What the workout screen shows, one exercise at a time. Everything comes from the sets in the
  * database, so it is the same after the app is closed or killed.
@@ -68,19 +70,28 @@ export type ShownValues = {
 
 /**
  * The values to show for a set. What was written always wins; an empty value is suggested from the
- * last working set done today in this block, else from the same working set of last time (`previous`).
+ * last working set done today in this block, else from the same working set of last time (`previous`);
+ * without either, the reps are the routine's and the weight stays empty.
  */
 export function shownValues(exercise: ActiveExercise, set: ActiveSet, previous: Values[]): ShownValues {
-  const guess = set.isWarmup || set.completedAt !== null ? null : suggestion(exercise, set, previous);
+  const toDo = !set.isWarmup && set.completedAt === null;
+  const guess = toDo ? suggestion(exercise, set, previous) : null;
+  const guessedReps = guess?.reps ?? (toDo ? exercise.targetReps : null);
   // 0 kg is "not written yet", except once a bodyweight exercise has its reps.
   const weightWritten =
     set.weightKg > 0 || set.completedAt !== null || (set.reps > 0 && exercise.equipment === BODYWEIGHT_EQUIPMENT);
   const repsWritten = set.reps > 0;
   return {
     weightKg: weightWritten ? set.weightKg : (guess?.weightKg ?? null),
-    reps: repsWritten ? set.reps : (guess?.reps ?? null),
-    suggested: { weightKg: !weightWritten && guess !== null, reps: !repsWritten && guess !== null },
+    reps: repsWritten ? set.reps : guessedReps,
+    suggested: { weightKg: !weightWritten && guess !== null, reps: !repsWritten && guessedReps !== null },
   };
+}
+
+/** "80 kg × 5", or only the half that is known; null when neither is. */
+export function valuesText({ weightKg, reps }: Pick<ShownValues, 'weightKg' | 'reps'>): string | null {
+  if (weightKg === null) return reps === null ? null : `${reps} ${reps === 1 ? 'rep' : 'reps'}`;
+  return reps === null ? `${formatKg(weightKg)} kg` : `${formatKg(weightKg)} kg × ${reps}`;
 }
 
 function suggestion(exercise: ActiveExercise, set: ActiveSet, previous: Values[]): Values | null {

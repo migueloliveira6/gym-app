@@ -1,5 +1,5 @@
 import type { ActiveExercise, ActiveSet } from '@/db/repos/workouts';
-import { currentExercise, nextSet, setTitle, shownValues, workingNumber } from '@/domain/workoutFlow';
+import { currentExercise, nextSet, setTitle, shownValues, valuesText, workingNumber } from '@/domain/workoutFlow';
 
 type SetSpec = { done?: number; warmup?: boolean; kg?: number; reps?: number };
 
@@ -13,6 +13,7 @@ function block(id: string, sets: SetSpec[], opts: Partial<ActiveExercise> = {}):
     position: 0,
     note: null,
     restSeconds: null,
+    targetReps: null,
     sets: sets.map(
       (s, i): ActiveSet => ({
         id: `${id}${i + 1}`,
@@ -101,6 +102,23 @@ describe('shownValues', () => {
     expect(shown(block('A', [{}]), 0, [])).toEqual({ weightKg: null, reps: null, suggested: { weightKg: false, reps: false } });
   });
 
+  test("without history the reps come from the routine; the weight stays empty", () => {
+    const e = block('A', [{}], { targetReps: 10 });
+    expect(shown(e, 0, [])).toEqual({ weightKg: null, reps: 10, suggested: { weightKg: false, reps: true } });
+  });
+
+  test("today's sets and last time win over the routine", () => {
+    const e = block('A', [{ done: 1, kg: 82.5, reps: 4 }, {}], { targetReps: 10 });
+    expect(shown(e, 1)).toMatchObject({ weightKg: 82.5, reps: 4 });
+    expect(shown(block('A', [{}], { targetReps: 10 }), 0)).toMatchObject({ weightKg: 80, reps: 5 });
+  });
+
+  test("the routine's reps are not for warm-ups, nor over what was written", () => {
+    const e = block('A', [{ warmup: true }, { reps: 8 }], { targetReps: 10 });
+    expect(shown(e, 0, []).reps).toBeNull();
+    expect(shown(e, 1, [])).toMatchObject({ reps: 8, suggested: { reps: false } });
+  });
+
   test('a warm-up gets no suggestion', () => {
     expect(shown(block('A', [{ warmup: true }]), 0)).toMatchObject({ weightKg: null, reps: null });
   });
@@ -126,4 +144,13 @@ describe('shownValues', () => {
     expect(currentExercise([first, second])?.id).toBe('B');
     expect(shownValues(second, second.sets[0], previous)).toMatchObject({ weightKg: 80, reps: 5 });
   });
+});
+
+test('valuesText never makes up the half that is missing', () => {
+  expect(valuesText({ weightKg: 82.5, reps: 5 })).toBe('82,5 kg × 5');
+  expect(valuesText({ weightKg: 0, reps: 8 })).toBe('0 kg × 8');
+  expect(valuesText({ weightKg: null, reps: 10 })).toBe('10 reps');
+  expect(valuesText({ weightKg: null, reps: 1 })).toBe('1 rep');
+  expect(valuesText({ weightKg: 80, reps: null })).toBe('80 kg');
+  expect(valuesText({ weightKg: null, reps: null })).toBeNull();
 });

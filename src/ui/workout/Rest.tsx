@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useDb } from '@/db/DbContext';
 import type { ActiveExercise, ActiveSet } from '@/db/repos/workouts';
 import { formatDuration, formatKg } from '@/domain/format';
-import { setTitle, shownValues, workingNumber } from '@/domain/workoutFlow';
+import { setTitle, shownValues, valuesText, workingNumber } from '@/domain/workoutFlow';
 import { getDefaultRestSeconds } from '@/services/restTimer';
 import { useActiveWorkoutStore } from '@/state/useActiveWorkout';
 
@@ -48,7 +48,7 @@ export function RestControls({ next, last, previous, onCorrect }: { next: SetOf;
   const actions = useActiveWorkoutStore().getState();
   const sizes = useWorkoutSizes();
   const { number, total } = workingNumber(next.exercise, next.set.id);
-  const { weightKg, reps } = shownValues(next.exercise, next.set, previous);
+  const values = valuesText(shownValues(next.exercise, next.set, previous));
   const title = setTitle(next.exercise, next.set.id).toLowerCase();
 
   function skip() {
@@ -62,9 +62,9 @@ export function RestControls({ next, last, previous, onCorrect }: { next: SetOf;
       <Text size={15} color={colors.textMuted}>
         {`A seguir, ${title}${number ? ` de ${total}` : ''}`}
       </Text>
-      {weightKg !== null && reps !== null && (
+      {values && (
         <Text size={34} weight={800} tabular>
-          {`${formatKg(weightKg)} kg × ${reps}`}
+          {values}
         </Text>
       )}
       <Text size={15} color={colors.textMuted} numberOfLines={1}>

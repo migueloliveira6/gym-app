@@ -12,6 +12,7 @@ const exercise = (name: string): ActiveExercise => ({
   position: 0,
   note: null,
   restSeconds: null,
+  targetReps: null,
   sets: [1, 2, 3, 4, 5, 6].map((n) => ({ id: `${name}-${n}`, position: n, weightKg: 100, reps: 5, isWarmup: false, completedAt: null })),
 });
 

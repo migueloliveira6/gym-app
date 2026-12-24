@@ -57,11 +57,31 @@ describe('startWorkout', () => {
     const workout = await getActiveWorkout(db);
 
     expect(workout).toMatchObject({ id, routineId, name: 'Pernas e peito', startedAt: T0 });
-    expect(workout?.exercises.map((e) => [e.exerciseId, e.sets.length, e.restSeconds])).toEqual([
-      [SQUAT, 3, 180],
-      [BENCH, 2, 120],
+    expect(workout?.exercises.map((e) => [e.exerciseId, e.sets.length, e.targetReps, e.restSeconds])).toEqual([
+      [SQUAT, 3, 5, 180],
+      [BENCH, 2, 8, 120],
     ]);
     expect(workout?.exercises[0].sets[0]).toMatchObject({ weightKg: 0, reps: 0, isWarmup: false, completedAt: null });
+  });
+
+  test('the same exercise twice in the routine keeps the reps and rest of each', async () => {
+    const routineId = await createRoutine(db, {
+      name: 'Pernas',
+      items: [
+        { exerciseId: SQUAT, targetSets: 3, targetReps: 5, restSeconds: 180 },
+        { exerciseId: SQUAT, targetSets: 2, targetReps: 12, restSeconds: 60 },
+      ],
+    });
+    const id = await startWorkout(db, { routineId, now: T0 });
+    await addExercise(db, id, SQUAT); // a third one, not in the routine
+    await addExercise(db, id, BENCH);
+    const workout = await getActiveWorkout(db);
+    expect(workout?.exercises.map((e) => [e.targetReps, e.restSeconds])).toEqual([
+      [5, 180],
+      [12, 60],
+      [5, 180],
+      [null, null],
+    ]);
   });
 
   test('an empty workout has no exercises and a default name', async () => {
@@ -99,6 +119,7 @@ describe('getActiveWorkout', () => {
       exerciseName: 'Pullups',
       equipment: 'body only',
       restSeconds: null,
+      targetReps: null,
       note: null,
       sets: [],
     });

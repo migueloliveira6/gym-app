@@ -241,6 +241,7 @@ O desenho aprovado está em `docs/superpowers/specs/2026-12-24-duas-metades-desi
   - Mostra o exercício da última série feita, ou o seguinte que tenha séries por fazer. Tudo sai das séries guardadas, por isso é igual depois de fechar a app.
   - Se fores ver outro exercício (setas, lista ou correção), fica nesse até ao próximo ✓. Isto só vive em memória (`chosen`).
   - O peso e as reps sugeridos são os da última série feita hoje ou, na primeira, os da mesma série da última vez. Aparecem mais apagados e só se guardam com ✓ ou quando os mudas. Os aquecimentos não recebem nem dão sugestões.
+  - Sem "última vez", as reps sugeridas são as da rotina e o peso fica por preencher ("10 reps" na lista e no descanso). São lidas da rotina, como o descanso, e não ficam copiadas no treino. Se o mesmo exercício está duas vezes na rotina, cada um fica com as suas reps e o seu descanso (antes, os dois usavam o descanso do primeiro).
   - − e + mudam 2,5 kg e 1 rep.
   - Uma série feita pode ser corrigida sem a desfazer. Não aceita 0 reps nem, com pesos, 0 kg.
   - Ao adicionar um exercício, a primeira série é criada logo.
@@ -263,7 +264,6 @@ O desenho aprovado está em `docs/superpowers/specs/2026-12-24-duas-metades-desi
 
 - Mostrar "Anterior" também nos exercícios de peso corporal (séries com 0 kg).
 - Alarmes exatos para a notificação de descanso (`delivery: 'alarmClock'` e a permissão `USE_EXACT_ALARM`, numa development build), se a entrega por defeito chegar atrasada.
-- Mostrar no treino as reps escritas na rotina quando ainda não há "última vez" (hoje a rotina guarda-as, mas o treino nunca as usou).
 - Ícone da app, ícone adaptativo e imagem de arranque com as cores novas (`scripts/make-icons.js`). Ficou fora do âmbito do redesenho.
 - Avisar antes de sair do editor de rotina com alterações por guardar (hoje perdem-se, como sempre foi).
 - No Safari do iPhone, o teclado tapa os campos no fundo do ecrã em vez de empurrar a página: usar o `visualViewport`. Não dá para testar aqui.
