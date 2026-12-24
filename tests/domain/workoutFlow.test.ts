@@ -74,6 +74,11 @@ test('sets are numbered without the warm-ups', () => {
   expect(workingNumber(e, 'A3')).toEqual({ number: 2, total: 2 });
 });
 
+test('several warm-ups are told apart', () => {
+  const e = block('A', [{ warmup: true }, { warmup: true }, {}]);
+  expect(e.sets.map((s) => setTitle(e, s.id))).toEqual(['Aquecimento 1', 'Aquecimento 2', 'Série 1']);
+});
+
 describe('shownValues', () => {
   const previous = [
     { weightKg: 80, reps: 5 },

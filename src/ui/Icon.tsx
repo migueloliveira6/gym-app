@@ -19,6 +19,7 @@ const STROKED = {
   search: `${circle(11, 11, 6.5)}M16 16l4.5 4.5`,
   filter: 'M4 7h16M7 12h10M10 17h4',
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
   undo: 'M8.5 6L4 10.5 8.5 15M4.5 10.5H14a5 5 0 0 1 0 10h-3',
 } as const;
 

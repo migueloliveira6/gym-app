@@ -1,34 +1,29 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Polyline, Text as SvgText } from 'react-native-svg';
 
 import { formatKg } from '@/domain/format';
 
+import { fontFamily } from './fonts';
 import { colors } from './theme';
 
-const HEIGHT = 180;
-const PAD = { left: 44, right: 16, top: 16, bottom: 26 };
+const HEIGHT = 154;
+const TOP = 34; // room for the best value, written above its dot
+const BOTTOM = 32;
+const SIDE = 10;
+const MAX_DOTS = 24; // more than this and the dots would touch
 
-/** A simple line chart: one dot per point, the lowest and highest value on the left, first and last label below. */
-export function LineChart({
-  points,
-  accessibilityLabel,
-}: {
-  points: { label: string; value: number }[];
-  accessibilityLabel: string;
-}) {
+/** A line on the sage half, with the best value marked, and the first and last label below. */
+export function LineChart({ points, accessibilityLabel }: { points: { label: string; value: number }[]; accessibilityLabel: string }) {
   const [width, setWidth] = useState(0);
   const values = points.map((p) => p.value);
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const margin = (max - min || max || 1) * 0.1;
-  const low = min - margin;
-  const high = max + margin;
+  const best = values.indexOf(max); // the first time, like the best marks
 
-  const innerWidth = Math.max(0, width - PAD.left - PAD.right);
-  const innerHeight = HEIGHT - PAD.top - PAD.bottom;
-  const x = (i: number) => PAD.left + (points.length === 1 ? innerWidth / 2 : (i * innerWidth) / (points.length - 1));
-  const y = (v: number) => PAD.top + ((high - v) / (high - low)) * innerHeight;
+  const x = (i: number) => (points.length === 1 ? width / 2 : SIDE + (i * (width - 2 * SIDE)) / (points.length - 1));
+  const y = (v: number) => (max === min ? TOP + 20 : TOP + ((max - v) / (max - min)) * (HEIGHT - TOP - BOTTOM));
+  const anchor = (at: number) => (at < 30 ? 'start' : at > width - 30 ? 'end' : 'middle');
 
   return (
     <View
@@ -40,40 +35,42 @@ export function LineChart({
     >
       {width > 0 && points.length > 0 && (
         <Svg width={width} height={HEIGHT}>
-          {[max, min].map((v) => (
-            <Line key={`grid-${v}`} x1={PAD.left} x2={width - PAD.right} y1={y(v)} y2={y(v)} stroke={colors.border} strokeWidth={1} />
-          ))}
-          <SvgText x={PAD.left - 6} y={y(max) + 4} fill={colors.textMuted} fontSize={11} textAnchor="end">
-            {formatKg(max)}
-          </SvgText>
-          {min !== max && (
-            <SvgText x={PAD.left - 6} y={y(min) + 4} fill={colors.textMuted} fontSize={11} textAnchor="end">
-              {formatKg(min)}
-            </SvgText>
-          )}
           <Polyline
             points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')}
             fill="none"
-            stroke={colors.accent}
-            strokeWidth={2.5}
+            stroke={colors.ink}
+            strokeWidth={3}
+            strokeLinejoin="round"
+            strokeLinecap="round"
           />
-          {points.map((p, i) => (
-            <Circle key={i} cx={x(i)} cy={y(p.value)} r={4} fill={colors.accent} />
-          ))}
-          <SvgText x={x(0)} y={HEIGHT - 6} fill={colors.textMuted} fontSize={11} textAnchor={points.length === 1 ? 'middle' : 'start'}>
-            {points[0].label}
+          {points.length <= MAX_DOTS && points.map((p, i) => <Circle key={i} cx={x(i)} cy={y(p.value)} r={4.5} fill={colors.ink} />)}
+          <Circle cx={x(best)} cy={y(max)} r={7} fill={colors.active} />
+          <SvgText
+            x={anchor(x(best)) === 'middle' ? x(best) : anchor(x(best)) === 'start' ? 0 : width}
+            y={y(max) - 14}
+            fill={colors.ink}
+            fontFamily={fontFamily[800]}
+            fontSize={16}
+            textAnchor={anchor(x(best))}
+          >
+            {formatKg(max)}
           </SvgText>
-          {points.length > 1 && (
-            <SvgText x={x(points.length - 1)} y={HEIGHT - 6} fill={colors.textMuted} fontSize={11} textAnchor="end">
-              {points[points.length - 1].label}
-            </SvgText>
-          )}
+          <Label x={points.length === 1 ? width / 2 : 0} anchor={points.length === 1 ? 'middle' : 'start'} text={points[0].label} />
+          {points.length > 1 && <Label x={width} anchor="end" text={points[points.length - 1].label} />}
         </Svg>
       )}
     </View>
   );
 }
 
+function Label({ x, anchor, text }: { x: number; anchor: 'start' | 'middle' | 'end'; text: string }) {
+  return (
+    <SvgText x={x} y={HEIGHT - 4} fill={colors.sageMuted} fontFamily={fontFamily[500]} fontSize={14} textAnchor={anchor}>
+      {text}
+    </SvgText>
+  );
+}
+
 const styles = StyleSheet.create({
-  box: { height: HEIGHT, backgroundColor: colors.surface, borderRadius: 14 },
+  box: { height: HEIGHT, marginTop: 12 },
 });

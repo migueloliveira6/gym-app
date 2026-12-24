@@ -50,20 +50,8 @@ export default function RootLayout() {
       <ThemeProvider value={navigationTheme}>
         <StatusBar style="dark" />
         <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.ink },
-            headerStyle: { backgroundColor: colors.sage },
-            headerTintColor: colors.ink,
-            headerShadowVisible: false,
-          }}
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ink } }}
         >
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="exercise/new" options={{ headerShown: true, title: 'Novo exercício' }} />
-          <Stack.Screen name="exercise/[id]" options={{ headerShown: true, title: 'Exercício' }} />
-          <Stack.Screen name="history/[id]" options={{ headerShown: true, title: 'Treino' }} />
-          <Stack.Screen name="settings" options={{ headerShown: true, title: 'Definições' }} />
-          <Stack.Screen name="routine/[id]" options={{ headerShown: true, title: 'Rotina' }} />
           <Stack.Screen name="summary" options={{ gestureEnabled: false }} />
         </Stack>
       </ThemeProvider>

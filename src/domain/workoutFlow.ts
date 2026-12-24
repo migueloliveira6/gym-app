@@ -42,16 +42,20 @@ export function nextSet(exercises: ActiveExercise[]): SetOf | null {
   return exercise && set ? { exercise, set } : null;
 }
 
-/** Which working set it is ("2 de 3"), leaving warm-ups out. */
-export function workingNumber(exercise: ActiveExercise, setId: string): { number: number; total: number } {
+type WithSets = { sets: { id: string; isWarmup: boolean }[] };
+
+/** Which working set it is ("2 de 3"), leaving warm-ups out; 0 for a warm-up. */
+export function workingNumber(exercise: WithSets, setId: string): { number: number; total: number } {
   const working = exercise.sets.filter((s) => !s.isWarmup);
   return { number: working.findIndex((s) => s.id === setId) + 1, total: working.length };
 }
 
-/** "Série 2", or "Aquecimento". */
-export function setTitle(exercise: ActiveExercise, setId: string): string {
+/** "Série 2", or "Aquecimento" (numbered when there are several). */
+export function setTitle(exercise: WithSets, setId: string): string {
   const { number } = workingNumber(exercise, setId);
-  return number === 0 ? 'Aquecimento' : `Série ${number}`;
+  if (number > 0) return `Série ${number}`;
+  const warmups = exercise.sets.filter((s) => s.isWarmup);
+  return warmups.length > 1 ? `Aquecimento ${warmups.findIndex((s) => s.id === setId) + 1}` : 'Aquecimento';
 }
 
 export type ShownValues = {

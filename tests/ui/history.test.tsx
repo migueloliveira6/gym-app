@@ -88,19 +88,24 @@ describe('workout detail', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Pernas, 1 jun 2026' }));
 
     expect(await screen.findByText('Barbell Squat')).toBeTruthy();
-    expect(screen.getByText('100 × 5')).toBeTruthy();
-    expect(screen.getByText('102,5 × 3')).toBeTruthy();
+    expect(screen.getByText('100 kg × 5')).toBeTruthy();
+    expect(screen.getByText('102,5 kg × 3')).toBeTruthy();
+    expect(screen.getByLabelText('807,5 kg de volume')).toBeTruthy();
+    expect(screen.getByLabelText('2 séries')).toBeTruthy();
   });
 
   test('a set can be corrected, and the history follows', async () => {
     const db = await createSeededDb();
     const id = await logWorkout(db, '2026-06-01T10:00:00Z', 'Pernas', SQUAT, [[100, 5]]);
     await render(db, `/history/${id}`);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mais opções' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Editar' }));
     await fireEvent.changeText(screen.getByLabelText('kg, série 1, Barbell Squat'), '110');
 
     await waitFor(async () => expect((await getWorkoutDetail(db, id))!.exercises[0].sets[0].weightKg).toBe(110));
     expect((await listWorkouts(db))[0].volumeKg).toBe(550);
+    await fireEvent.press(screen.getByRole('button', { name: 'Concluído' }));
+    expect(await screen.findByText('110 kg × 5')).toBeTruthy();
   });
 
   test('deleting asks first, then removes the workout and goes back to the list', async () => {
@@ -109,6 +114,7 @@ describe('workout detail', () => {
     const alert = jest.spyOn(Alert, 'alert');
     await render(db, '/history');
     await fireEvent.press(await screen.findByRole('button', { name: 'Pernas, 1 jun 2026' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mais opções' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Apagar treino' }));
 
     expect(alert).toHaveBeenCalledWith('Apagar treino?', expect.any(String), expect.any(Array));
@@ -141,7 +147,7 @@ describe('exercise detail', () => {
     await setSetting(db, 'sex', 'male');
     await logWorkout(db, '2026-06-01T10:00:00Z', 'Push A', BENCH, [[100, 1]]);
     await render(db, `/exercise/${BENCH}`);
-    expect(await screen.findByText('Rank de Supino: Ouro')).toBeTruthy();
+    expect(await screen.findByText('Peito, Barra. Supino: Ouro')).toBeTruthy();
   });
 
   test('an exercise never done says so', async () => {
@@ -160,10 +166,25 @@ describe('exercise detail', () => {
     await logWorkout(db, '2026-06-01T10:00:00Z', 'Pernas', SQUAT, [[100, 5]]);
     const alert = jest.spyOn(Alert, 'alert');
     await render(db, `/exercise/${SQUAT}`);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mais opções' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Arquivar exercício' }));
     await answerAlert(alert, 'destructive');
 
     await waitFor(async () => expect((await listExercises(db)).map((e) => e.id)).not.toContain(SQUAT));
     expect(await listWorkouts(db)).toHaveLength(1);
+    expect(await screen.findByText(/Arquivado/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Mais opções' })).toBeNull(); // nothing left to do with it
+  });
+
+  test('one session is enough for the chart, and a set over 12 reps draws none', async () => {
+    const db = await createSeededDb();
+    await logWorkout(db, '2026-06-01T10:00:00Z', 'Push A', BENCH, [[80, 5]]);
+    await logWorkout(db, '2026-06-02T10:00:00Z', 'Pernas', SQUAT, [[60, 20]]);
+    await render(db, `/exercise/${BENCH}`);
+    expect(await screen.findByLabelText('Gráfico do 1RM estimado, 1 sessão')).toBeTruthy();
+    screen.unmount();
+    await render(db, `/exercise/${SQUAT}`);
+    expect(await screen.findByText('60 kg × 20')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Gráfico/)).toBeNull();
   });
 });

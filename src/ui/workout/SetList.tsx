@@ -47,7 +47,7 @@ export function SetList({
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <Text size={15} color={colors.sageMuted} style={styles.title}>
-              {title === 'Aquecimento' ? 'Aquec.' : title}
+              {title.replace('Aquecimento', 'Aquec.')}
             </Text>
             <Text size={17} weight={quiet ? 500 : 600} color={quiet ? colors.sageMuted : colors.ink} tabular style={styles.values}>
               {weightKg === null && reps === null ? 'por fazer' : `${formatKg(weightKg ?? 0)} kg × ${reps ?? 0}`}
@@ -69,6 +69,6 @@ const styles = StyleSheet.create({
   list: { flex: 1, marginTop: 14 },
   row: { height: touchTarget, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: colors.sageTrack },
   pressed: { opacity: 0.6 },
-  title: { width: 66 },
+  title: { width: 70 },
   values: { flex: 1 },
 });
