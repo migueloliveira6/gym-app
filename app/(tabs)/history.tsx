@@ -43,7 +43,7 @@ export default function HistoryScreen() {
   }
 
   return (
-    <Screen title="Histórico">
+    <Screen tab title="Histórico">
       <FlatList
         data={items ?? []}
         keyExtractor={(w) => w.id}

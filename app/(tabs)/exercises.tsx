@@ -30,7 +30,7 @@ export default function ExercisesScreen() {
   );
 
   return (
-    <Screen title="Exercícios">
+    <Screen tab title="Exercícios">
       <TextInput
         value={query}
         onChangeText={setQuery}

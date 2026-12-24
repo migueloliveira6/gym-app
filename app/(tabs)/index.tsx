@@ -4,7 +4,6 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import { listRoutines, type RoutineSummary } from '@/db/repos/routines';
-import type { ActiveWorkout } from '@/db/repos/workouts';
 import { prepareRestNotifications } from '@/services/restTimer';
 import { useActiveWorkout, useActiveWorkoutStore } from '@/state/useActiveWorkout';
 import { Button } from '@/ui/controls';
@@ -41,8 +40,8 @@ export default function HomeScreen() {
   }
 
   return (
-    <Screen title="Início" action={<SettingsButton />}>
-      {active ? <ResumeBanner workout={active} /> : <Button label="Treino vazio" onPress={() => start()} />}
+    <Screen tab title="Início" action={<SettingsButton />}>
+      {!active && <Button label="Treino vazio" onPress={() => start()} />}
       <View style={styles.sectionHeader}>
         <Text style={styles.section}>Rotinas</Text>
         {routines && routines.length > 0 && <NewRoutineButton />}
@@ -73,18 +72,6 @@ function NoRoutines() {
         treino vazio.
       </Text>
       <NewRoutineButton />
-    </View>
-  );
-}
-
-function ResumeBanner({ workout }: { workout: ActiveWorkout }) {
-  return (
-    <View style={styles.banner}>
-      <View style={styles.cardText}>
-        <Text style={styles.bannerLabel}>Treino em curso</Text>
-        <Text style={styles.cardTitle}>{workout.name}</Text>
-      </View>
-      <Button label="Retomar treino" onPress={() => openWorkout(workout.id)} />
     </View>
   );
 }

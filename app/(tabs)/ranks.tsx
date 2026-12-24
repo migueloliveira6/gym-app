@@ -29,7 +29,7 @@ export default function RanksScreen() {
   );
 
   return (
-    <Screen title="Ranks" action={<SettingsButton />}>
+    <Screen tab title="Ranks" action={<SettingsButton />}>
       {view?.status === 'missing_bodyweight' && (
         <Missing text="Regista o teu peso corporal para veres os ranks." />
       )}
