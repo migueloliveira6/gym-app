@@ -58,6 +58,22 @@ describe('history tab', () => {
     expect(items.map((i) => i.props.accessibilityLabel)).toEqual(['Push A, 16 jun 2026', 'Pernas, 1 jun 2026']);
   });
 
+  test('the top shows the latest month and older months have their own heading', async () => {
+    const db = await createSeededDb();
+    await logWorkout(db, '2025-05-20T10:00:00Z', 'Pernas', SQUAT, [[100, 5]]);
+    await logWorkout(db, '2025-06-01T10:00:00Z', 'Pernas', SQUAT, [[1000, 5]]);
+    await logWorkout(db, '2025-06-15T23:30:00Z', 'Push A', BENCH, [[80, 5]]);
+    await render(db, '/history');
+
+    expect(await screen.findByText('Junho 2025')).toBeTruthy(); // not the current year
+    expect(screen.getByText('2 treinos, 5 400 kg')).toBeTruthy();
+    expect(screen.getByText('Maio 2025')).toBeTruthy();
+    expect(screen.getByText('1 treino, 500 kg')).toBeTruthy();
+    expect(screen.getByText('1 h, 400 kg, 1 série')).toBeTruthy();
+    expect(screen.getByText('16')).toBeTruthy(); // the day in Lisbon, a Monday
+    expect(screen.getByText('seg')).toBeTruthy();
+  });
+
   test('with no workouts says so', async () => {
     await render(await createSeededDb(), '/history');
     expect(await screen.findByText('Ainda não terminaste nenhum treino.')).toBeTruthy();

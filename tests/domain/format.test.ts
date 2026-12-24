@@ -1,4 +1,4 @@
-import { formatDuration, formatDurationShort, formatKg } from '@/domain/format';
+import { formatDuration, formatVolume, formatDurationShort, formatKg } from '@/domain/format';
 
 test.each([
   [80, '80'],
@@ -32,4 +32,11 @@ describe('formatDurationShort', () => {
     expect(formatDurationShort(3600)).toBe('1 h');
     expect(formatDurationShort(3600 + 5 * 60)).toBe('1 h 05 min');
   });
+});
+
+test('formatVolume groups the thousands', () => {
+  expect(formatVolume(550)).toBe('550');
+  expect(formatVolume(412.5)).toBe('412,5');
+  expect(formatVolume(6820)).toBe('6\u00a0820');
+  expect(formatVolume(1072960.5)).toBe('1\u00a0072\u00a0960,5');
 });
