@@ -55,6 +55,7 @@ test('adding an exercise to a routine has the muscle and equipment filters of th
   await press('Adicionar exercício');
   await screen.findByRole('button', { name: 'Barbell Squat' });
 
+  await press('Filtros');
   await press('Peito'); // muscle chip
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Barbell Squat' })).toBeNull());
   expect(screen.getByRole('button', { name: 'Barbell Bench Press - Medium Grip' })).toBeTruthy();
@@ -72,7 +73,7 @@ test('a filter that matches nothing says so in the picker', async () => {
   await openHome(await createSeededDb());
   await press('Nova rotina');
   await press('Adicionar exercício');
-  await fireEvent.changeText(await screen.findByPlaceholderText('Pesquisar exercícios'), 'zzz');
+  await fireEvent.changeText(await screen.findByLabelText('Pesquisar exercícios'), 'zzz');
   expect(await screen.findByText('Nenhum exercício encontrado.')).toBeTruthy();
 });
 

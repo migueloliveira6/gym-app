@@ -64,7 +64,7 @@ export default function HomeScreen() {
         data && (
           <>
             <Text size={40} weight={800} color={colors.ink} style={styles.headline}>
-              {data.firstUse ? 'Hoje é o primeiro dia' : `${count(data.days.length, 'treino', 'treinos', 'Nenhum')} em 12 semanas`}
+              {data.firstUse ? 'Hoje é o primeiro dia' : `${count(data.days.length, 'treino', 'treinos', 'Nenhum')} em 12\u00a0semanas`}
             </Text>
             <DotField weeks={weekGrid(data.today, data.days)} />
           </>

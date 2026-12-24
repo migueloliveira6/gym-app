@@ -18,11 +18,13 @@ export function Column({ children, style }: { children?: ReactNode; style?: Styl
 export function TopBar({
   title,
   back = false,
+  backLabel = 'Voltar',
   onBack = () => (router.canGoBack() ? router.back() : router.replace('/')),
   actions,
 }: {
   title: ReactNode;
   back?: boolean;
+  backLabel?: string;
   onBack?: () => void;
   actions?: ReactNode;
 }) {
@@ -30,7 +32,7 @@ export function TopBar({
     <View style={styles.bar}>
       {back && (
         <View style={styles.back}>
-          <IconButton label="Voltar" icon="left" color={colors.ink} onPress={onBack} />
+          <IconButton label={backLabel} icon="left" color={colors.ink} onPress={onBack} />
         </View>
       )}
       <Text size={17} weight={700} color={colors.ink} numberOfLines={1} accessibilityRole="header" style={styles.barTitle}>

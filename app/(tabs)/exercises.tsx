@@ -1,96 +1,25 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { useState } from 'react';
 
-import { useDb } from '@/db/DbContext';
-import { listExercises, type Exercise } from '@/db/repos/exercises';
-import { Button, ChipPicker } from '@/ui/controls';
-import { EQUIPMENT_OPTIONS, equipmentLabel, MUSCLE_OPTIONS, muscleLabel } from '@/ui/labels';
-import { Screen } from '@/ui/Screen';
-import { colors, spacing, touchTarget } from '@/ui/theme';
+import { IconButton } from '@/ui/controls';
+import { ExerciseBrowser, NO_FILTER } from '@/ui/ExerciseBrowser';
+import { TopBar } from '@/ui/Halves';
+import { colors } from '@/ui/theme';
 
 export default function ExercisesScreen() {
-  const db = useDb();
-  const [query, setQuery] = useState('');
-  const [muscle, setMuscle] = useState<string | null>(null);
-  const [equipment, setEquipment] = useState<string | null>(null);
-  const [exercises, setExercises] = useState<Exercise[]>([]);
-
-  // Reloads on every filter change and whenever the tab comes back into view (e.g. after creating one).
-  useFocusEffect(
-    useCallback(() => {
-      let current = true;
-      listExercises(db, { query, muscleGroup: muscle ?? undefined, equipment: equipment ?? undefined }).then(
-        (rows) => current && setExercises(rows),
-      );
-      return () => {
-        current = false;
-      };
-    }, [db, query, muscle, equipment]),
-  );
-
+  const [filter, setFilter] = useState(NO_FILTER);
   return (
-    <Screen tab title="Exercícios">
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Pesquisar exercícios"
-        placeholderTextColor={colors.textMuted}
-        style={styles.search}
-        autoCorrect={false}
-      />
-      <View style={styles.filters}>
-        <ChipPicker options={MUSCLE_OPTIONS} value={muscle} onChange={setMuscle} />
-        <ChipPicker options={EQUIPMENT_OPTIONS} value={equipment} onChange={setEquipment} />
-      </View>
-      <FlatList
-        data={exercises}
-        keyExtractor={(e) => e.id}
-        renderItem={({ item }) => <ExerciseRow exercise={item} />}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        ListEmptyComponent={<Text style={styles.empty}>Nenhum exercício encontrado.</Text>}
-        keyboardShouldPersistTaps="handled"
-        style={styles.list}
-      />
-      <Button label="Novo exercício" onPress={() => router.push('/exercise/new')} />
-    </Screen>
+    <ExerciseBrowser
+      tab
+      bar={
+        <TopBar
+          title="Exercícios"
+          actions={<IconButton label="Novo exercício" icon="plus" size={24} color={colors.ink} onPress={() => router.push('/exercise/new')} />}
+        />
+      }
+      filter={filter}
+      onFilter={setFilter}
+      onPick={(exercise) => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })}
+    />
   );
 }
-
-function ExerciseRow({ exercise }: { exercise: Exercise }) {
-  const subtitle = [muscleLabel(exercise.muscleGroup), exercise.equipment && equipmentLabel(exercise.equipment)]
-    .filter(Boolean)
-    .join(' · ');
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={exercise.name}
-      onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })}
-      style={styles.row}
-    >
-      <Text style={styles.name}>{exercise.name}</Text>
-      <Text style={styles.subtitle}>
-        {subtitle}
-        {exercise.isCustom ? '  ·  Personalizado' : ''}
-      </Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  search: {
-    minHeight: touchTarget,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    borderRadius: 12,
-    paddingHorizontal: spacing.md,
-    fontSize: 16,
-  },
-  filters: { gap: spacing.sm },
-  list: { flex: 1 },
-  row: { minHeight: touchTarget, paddingVertical: spacing.sm, justifyContent: 'center' },
-  name: { color: colors.text, fontSize: 16 },
-  subtitle: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  empty: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg },
-});

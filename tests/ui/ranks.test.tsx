@@ -38,6 +38,7 @@ describe('ranks tab', () => {
     await render(db, '/ranks');
 
     expect(await screen.findByText('Regista o teu peso corporal para veres os ranks.')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Supino: /)).toBeNull(); // neither the pentagon nor the lifts
     await press('Abrir definições');
     expect(await screen.findByLabelText('Peso corporal (kg)')).toBeTruthy();
   });
@@ -58,9 +59,10 @@ describe('ranks tab', () => {
 
     expect(await screen.findByLabelText('Rank geral: Ouro')).toBeTruthy();
     expect(screen.getByLabelText('Supino: Ouro')).toBeTruthy();
-    expect(screen.getByText('1RM 100 kg · 1,25 × peso corporal')).toBeTruthy();
-    expect(screen.getByText('Faltam 40 kg para Platina')).toBeTruthy(); // 1.75 × 80 = 140
+    expect(screen.getByText('1RM 100 kg')).toBeTruthy();
+    expect(screen.getByText('faltam 40 kg para Platina')).toBeTruthy(); // 1.75 × 80 = 140
     expect(screen.getByLabelText('Agachamento: Sem rank')).toBeTruthy();
+    expect(screen.getByLabelText('Supino: Ouro, Agachamento: Sem rank, Peso morto: Sem rank, Press militar: Sem rank, Remada com barra: Sem rank')).toBeTruthy(); // the pentagon
     expect(screen.getByText('Bronze a partir de 60 kg')).toBeTruthy(); // 0.75 × 80
     expect(screen.getByText(/Tabela aproximada/)).toBeTruthy();
   });

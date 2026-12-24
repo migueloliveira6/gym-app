@@ -32,8 +32,11 @@ export function Dock({ children, style: _style, ...props }: ViewProps) {
   const { bottom } = useSafeAreaInsets();
   const typing = useKeyboardOpen();
   return (
-    <View {...props} accessibilityRole="tablist" style={[styles.dock, { bottom: bottom + BOTTOM }, typing && styles.hidden]}>
-      {children}
+    <View style={[styles.floor, { height: bottom + BOTTOM + HEIGHT }, typing && styles.hidden]}>
+      <View style={[styles.behind, { height: bottom + BOTTOM + HEIGHT / 2 }]} />
+      <View {...props} accessibilityRole="tablist" style={styles.dock}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -60,8 +63,10 @@ export function DockItem({ label, icon, isFocused, ...props }: Omit<TabTriggerSl
 }
 
 const styles = StyleSheet.create({
+  floor: { position: 'absolute', bottom: 0, left: 0, right: 0, pointerEvents: 'box-none' },
+  // Lists scroll behind the dock, but nothing peeks out under it.
+  behind: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: colors.ink },
   dock: {
-    position: 'absolute',
     alignSelf: 'center',
     width: '88%',
     maxWidth: maxWidth - 48,

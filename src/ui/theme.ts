@@ -24,6 +24,7 @@ export const colors = {
   disabled: '#3B6B5A',
   fill: '#32746D', // shapes only: not enough contrast for text
   danger: '#F49A8C',
+  shade: 'rgba(1, 21, 2, 0.62)', // over the screen, behind a sheet
   // Old names, used by the screens not redesigned yet
   background: '#011502',
   surface: '#01200F',
@@ -31,6 +32,9 @@ export const colors = {
   border: '#12382B',
   accent: '#9EC5AB',
 } as const;
+
+/** From no rank to Diamante. Only on the dark half. */
+export const levelColors = [colors.textMuted, '#C2884E', '#B9C0CC', '#E8C547', '#7FD6D0', '#8EC5FF'];
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
