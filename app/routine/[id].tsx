@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import { newId } from '@/db/ids';
@@ -8,15 +8,23 @@ import type { Exercise } from '@/db/repos/exercises';
 import { createRoutine, deleteRoutine, getRoutine, updateRoutine, type RoutineItemInput } from '@/db/repos/routines';
 import { formatDuration } from '@/domain/format';
 import { showAlert } from '@/ui/alert';
-import { Button, Stepper } from '@/ui/controls';
+import { Button, IconButton, Stepper, TextButton } from '@/ui/controls';
 import { ExercisePicker } from '@/ui/ExercisePicker';
-import { colors, spacing, touchTarget } from '@/ui/theme';
+import { HalvesScroll, TopBar } from '@/ui/Halves';
+import { count } from '@/ui/labels';
+import { Menu, type MenuItem } from '@/ui/Menu';
+import { NameInput } from '@/ui/NameInput';
+import { Text } from '@/ui/Text';
+import { colors } from '@/ui/theme';
 
 type EditorItem = RoutineItemInput & { key: string; exerciseName: string };
 
 const NEW_ITEM_DEFAULTS = { targetSets: 3, targetReps: 10, restSeconds: 90 };
 
-/** Edits the routine with this id, or creates one when the id is "new". */
+const describe = (item: EditorItem) =>
+  `${item.targetSets} × ${item.targetReps}, ${item.restSeconds ? `descanso ${formatDuration(item.restSeconds)}` : 'sem descanso'}`;
+
+/** Edits the routine with this id, or creates one when the id is "new". One exercise is open at a time. */
 export default function RoutineEditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
@@ -24,6 +32,9 @@ export default function RoutineEditorScreen() {
   const [name, setName] = useState('');
   const [items, setItems] = useState<EditorItem[]>([]);
   const [loaded, setLoaded] = useState(isNew);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  /** The ⋯ that is open: the routine's own, or an item's key. */
+  const [menu, setMenu] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,10 +63,9 @@ export default function RoutineEditorScreen() {
 
   function add(exercise: Exercise) {
     setPicking(false);
-    setItems((current) => [
-      ...current,
-      { key: newId(), exerciseId: exercise.id, exerciseName: exercise.name, ...NEW_ITEM_DEFAULTS },
-    ]);
+    const key = newId();
+    setItems((current) => [...current, { key, exerciseId: exercise.id, exerciseName: exercise.name, ...NEW_ITEM_DEFAULTS }]);
+    setOpenKey(key); // to set its sets right away
   }
 
   async function save() {
@@ -90,104 +100,148 @@ export default function RoutineEditorScreen() {
     ]);
   }
 
-  if (!loaded) return <View style={styles.screen} />;
+  function itemMenu(item: EditorItem): MenuItem[] {
+    const index = items.indexOf(item);
+    const actions: MenuItem[] = [];
+    if (index > 0) actions.push({ label: 'Subir', onPress: () => move(index, -1) });
+    if (index < items.length - 1) actions.push({ label: 'Descer', onPress: () => move(index, 1) });
+    const remove = () => setItems((current) => current.filter((i) => i.key !== item.key));
+    actions.push({ label: 'Remover da rotina', danger: true, onPress: remove });
+    return actions;
+  }
+
+  if (!loaded) return <View style={styles.loading} />;
+
+  const menuItem = items.find((i) => i.key === menu);
+  const sets = items.reduce((sum, i) => sum + i.targetSets, 0);
 
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <TextInput
-          accessibilityLabel="Nome da rotina"
-          value={name}
-          onChangeText={(text) => {
-            setName(text);
-            setError(null);
-          }}
-          placeholder="Nome da rotina"
-          placeholderTextColor={colors.textMuted}
-          style={styles.input}
-        />
-
-        {items.map((item, index) => (
-          <View key={item.key} style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>{item.exerciseName}</Text>
-              <SymbolButton label={`Subir ${item.exerciseName}`} symbol="↑" onPress={() => move(index, -1)} />
-              <SymbolButton label={`Descer ${item.exerciseName}`} symbol="↓" onPress={() => move(index, 1)} />
-              <SymbolButton
-                label={`Remover ${item.exerciseName}`}
-                symbol="✕"
-                onPress={() => setItems((current) => current.filter((i) => i.key !== item.key))}
-              />
-            </View>
-            <View style={styles.steppers}>
-              <Stepper
-                label="Séries"
-                name={item.exerciseName}
-                value={item.targetSets}
-                min={1}
-                max={20}
-                onChange={(targetSets) => update(item.key, { targetSets })}
-              />
-              <Stepper
-                label="Reps"
-                name={item.exerciseName}
-                value={item.targetReps}
-                min={1}
-                max={100}
-                onChange={(targetReps) => update(item.key, { targetReps })}
-              />
-              <Stepper
-                label="Descanso"
-                name={item.exerciseName}
-                value={item.restSeconds}
-                min={0}
-                max={600}
-                step={15}
-                format={formatDuration}
-                onChange={(restSeconds) => update(item.key, { restSeconds })}
-              />
-            </View>
-          </View>
-        ))}
-
-        <Button label="Adicionar exercício" variant="secondary" onPress={() => setPicking(true)} />
-        {error && (
-          <Text style={styles.error} accessibilityRole="alert">
-            {error}
-          </Text>
-        )}
-        <Button label="Guardar" onPress={save} />
-        {!isNew && <Button label="Apagar rotina" variant="danger" onPress={confirmDelete} />}
-      </ScrollView>
+    <>
+      <HalvesScroll
+        bar={
+          <TopBar
+            back
+            title="Rotina"
+            actions={
+              <>
+                {!isNew && <IconButton label="Mais opções" icon="more" color={colors.ink} onPress={() => setMenu('routine')} />}
+                <View style={styles.save}>
+                  <TextButton label="Guardar" color={colors.ink} onPress={save} />
+                </View>
+              </>
+            }
+          />
+        }
+        top={
+          <>
+            <NameInput
+              accessibilityLabel="Nome da rotina"
+              value={name}
+              onChangeText={(text) => {
+                setName(text);
+                setError(null);
+              }}
+              placeholder="Nome da rotina"
+            />
+            <Text color={error ? colors.dangerOnSage : colors.sageMuted} weight={error ? 700 : 500} style={styles.subtitle} accessibilityLiveRegion="polite">
+              {error ?? (items.length ? `${count(items.length, 'exercício', 'exercícios')}, ${count(sets, 'série', 'séries')}` : 'Sem exercícios')}
+            </Text>
+          </>
+        }
+      >
+        <View style={styles.list}>
+          {items.map((item) => (
+            <ItemCard
+              key={item.key}
+              item={item}
+              open={item.key === openKey}
+              onToggle={() => setOpenKey(item.key === openKey ? null : item.key)}
+              onMenu={() => setMenu(item.key)}
+              onChange={(patch) => update(item.key, patch)}
+            />
+          ))}
+        </View>
+        <Button label="Adicionar exercício" icon="plus" variant="secondary" onPress={() => setPicking(true)} />
+      </HalvesScroll>
+      <Menu
+        visible={menu !== null}
+        onClose={() => setMenu(null)}
+        sections={[
+          menuItem
+            ? { title: menuItem.exerciseName, items: itemMenu(menuItem) }
+            : { title: name, items: [{ label: 'Apagar rotina', danger: true, onPress: confirmDelete }] },
+        ]}
+      />
       <ExercisePicker visible={picking} onPick={add} onClose={() => setPicking(false)} filters />
+    </>
+  );
+}
+
+/** An exercise in one line; open, its sets, reps and rest can be changed. */
+function ItemCard({
+  item,
+  open,
+  onToggle,
+  onMenu,
+  onChange,
+}: {
+  item: EditorItem;
+  open: boolean;
+  onToggle: () => void;
+  onMenu: () => void;
+  onChange: (patch: Partial<EditorItem>) => void;
+}) {
+  const muted = open ? colors.activeMuted : colors.textMuted;
+  const stepper = { name: item.exerciseName, labelColor: colors.activeMuted };
+  return (
+    <View style={[styles.card, open && styles.cardOpen]}>
+      <View style={styles.cardHead}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${item.exerciseName}, ${describe(item)}`}
+          accessibilityState={{ expanded: open }}
+          onPress={onToggle}
+          style={({ pressed }) => [styles.cardText, pressed && styles.pressed]}
+        >
+          <Text size={17} weight={700} numberOfLines={2}>
+            {item.exerciseName}
+          </Text>
+          {!open && (
+            <Text size={14} color={muted} tabular>
+              {describe(item)}
+            </Text>
+          )}
+        </Pressable>
+        <IconButton label={`Mover ou remover ${item.exerciseName}`} icon="more" color={muted} onPress={onMenu} />
+      </View>
+      {open && (
+        <>
+          <Stepper label="Séries" {...stepper} value={item.targetSets} min={1} max={20} onChange={(targetSets) => onChange({ targetSets })} />
+          <Stepper label="Reps" {...stepper} value={item.targetReps} min={1} max={100} onChange={(targetReps) => onChange({ targetReps })} />
+          <Stepper
+            label="Descanso"
+            {...stepper}
+            value={item.restSeconds}
+            min={0}
+            max={600}
+            step={15}
+            format={formatDuration}
+            onChange={(restSeconds) => onChange({ restSeconds })}
+          />
+        </>
+      )}
     </View>
   );
 }
 
-function SymbolButton({ label, symbol, onPress }: { label: string; symbol: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.iconButton}>
-      <Text style={styles.iconText}>{symbol}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
-  input: {
-    minHeight: touchTarget,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    borderRadius: 12,
-    paddingHorizontal: spacing.md,
-    fontSize: 17,
-  },
-  card: { backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md, gap: spacing.md },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  cardTitle: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '600' },
-  steppers: { flexDirection: 'row', gap: spacing.sm },
-  iconButton: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  iconText: { color: colors.textMuted, fontSize: 20 },
-  error: { color: colors.danger, fontSize: 15 },
+  loading: { flex: 1, backgroundColor: colors.sage },
+  save: { marginRight: 6 },
+  subtitle: { marginTop: 8 },
+  list: { gap: 8, marginBottom: 12 },
+  card: { borderRadius: 20, backgroundColor: colors.card, paddingLeft: 18, paddingRight: 4 },
+  cardOpen: { backgroundColor: colors.active, paddingBottom: 8 },
+  cardHead: { minHeight: 64, flexDirection: 'row', alignItems: 'center' },
+  cardText: { flex: 1, minHeight: 64, paddingVertical: 8, justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
 });

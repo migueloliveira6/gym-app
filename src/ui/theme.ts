@@ -8,6 +8,7 @@ export const colors = {
   // Top half
   sage: '#9EC5AB',
   sageMuted: '#1D4A3C', // secondary text on sage
+  sageHint: '#3F6B57', // placeholders on sage, only in big letters
   sageTrack: '#7DAC90',
   sageDot: '#74A387',
   sageLine: '#6E9F82',

@@ -88,11 +88,53 @@ test('editing a routine removes an exercise', async () => {
   });
   await openHome(db);
   await fireEvent.press(await screen.findByRole('button', { name: 'Editar Push' }));
-  await fireEvent.press(await screen.findByRole('button', { name: 'Remover Barbell Bench Press - Medium Grip' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Mover ou remover Barbell Bench Press - Medium Grip' }));
+  await press('Remover da rotina');
   await press('Guardar');
 
   await screen.findByText('Ainda não feita, 1 exercício');
   expect((await getRoutine(db, id))?.items.map((i) => i.exerciseId)).toEqual([FLYES]);
+});
+
+test('an exercise opens to change its sets and closes the other one', async () => {
+  const db = await createSeededDb();
+  const id = await createRoutine(db, {
+    name: 'Push',
+    items: [
+      { exerciseId: BENCH, targetSets: 3, targetReps: 8, restSeconds: 120 },
+      { exerciseId: FLYES, targetSets: 4, targetReps: 12, restSeconds: 0 },
+    ],
+  });
+  await openHome(db);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Editar Push' }));
+  expect(await screen.findByText('2 exercícios, 7 séries')).toBeTruthy();
+  expect(screen.getByText('3 × 8, descanso 2:00')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Mais séries/ })).toBeNull(); // all closed at first
+
+  await press('Dumbbell Flyes, 4 × 12, sem descanso');
+  await press('Mais séries: Dumbbell Flyes');
+  expect(screen.getByText('2 exercícios, 8 séries')).toBeTruthy();
+  await press('Barbell Bench Press - Medium Grip, 3 × 8, descanso 2:00');
+  await press('Mais descanso: Barbell Bench Press - Medium Grip');
+  expect(screen.queryByRole('button', { name: 'Mais séries: Dumbbell Flyes' })).toBeNull();
+  await press('Guardar');
+
+  await screen.findByRole('button', { name: 'Editar Push' });
+  expect((await getRoutine(db, id))?.items.map((i) => [i.targetSets, i.restSeconds])).toEqual([[3, 135], [5, 0]]);
+});
+
+test('an exercise moves up and down from its menu', async () => {
+  const db = await createSeededDb();
+  const item = { targetSets: 3, targetReps: 8, restSeconds: 60 };
+  const id = await createRoutine(db, { name: 'Push', items: [{ exerciseId: BENCH, ...item }, { exerciseId: FLYES, ...item }] });
+  await openHome(db);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Editar Push' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Mover ou remover Dumbbell Flyes' }));
+  expect(screen.queryByRole('button', { name: 'Descer' })).toBeNull(); // it is the last one
+  await press('Subir');
+  await press('Guardar');
+  await screen.findByRole('button', { name: 'Editar Push' });
+  expect((await getRoutine(db, id))?.items.map((i) => i.exerciseId)).toEqual([FLYES, BENCH]);
 });
 
 test('saving without a name asks for one', async () => {
@@ -108,7 +150,8 @@ test('deleting a routine asks first, then removes it', async () => {
   const alert = jest.spyOn(Alert, 'alert');
   await openHome(db);
   await fireEvent.press(await screen.findByRole('button', { name: 'Editar Push' }));
-  await fireEvent.press(await screen.findByRole('button', { name: 'Apagar rotina' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Mais opções' }));
+  await press('Apagar rotina');
 
   expect(alert).toHaveBeenCalledTimes(1);
   expect(await listRoutines(db)).toHaveLength(1);
