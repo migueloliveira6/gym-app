@@ -1,13 +1,18 @@
 import type { Db } from '@/db/Db';
 import {
+  bestE1rmByExercise,
   bestE1rmBySession,
   deleteWorkout,
   exerciseHistory,
   exerciseSessions,
   getWorkoutDetail,
+  lastDoneByRoutine,
   listWorkouts,
+  monthTotals,
   removeHistorySet,
+  trainingDays,
 } from '@/db/repos/history';
+import { createRoutine, deleteRoutine } from '@/db/repos/routines';
 import { addExercise, addSet, completeSet, finishWorkout, startWorkout } from '@/db/repos/workouts';
 import { findRecords } from '@/domain/records';
 
@@ -181,5 +186,75 @@ describe('exerciseSessions', () => {
       [70, 8],
     ]);
     expect(sessions[1].sets.map((s) => s.isWarmup)).toEqual([true, false]);
+  });
+});
+
+describe('trainingDays', () => {
+  test('one Lisbon day per finished workout since a date, oldest first', async () => {
+    await logWorkout('2026-06-10T10:00:00Z', [[BENCH, [[60, 5]]]]);
+    await logWorkout('2026-06-15T23:30:00Z', [[BENCH, [[60, 5]]]]); // 00:30 on the 16th in Lisbon
+    await logWorkout('2026-06-16T17:00:00Z', [[SQUAT, [[60, 5]]]]);
+    await startWorkout(db, { now: '2026-06-17T10:00:00Z' }); // active: not trained yet
+
+    expect(await trainingDays(db, '2026-06-01')).toEqual(['2026-06-10', '2026-06-16', '2026-06-16']);
+    expect(await trainingDays(db, '2026-06-16')).toEqual(['2026-06-16', '2026-06-16']);
+  });
+});
+
+describe('lastDoneByRoutine', () => {
+  test('the start of the last finished workout of each routine', async () => {
+    const items = [{ exerciseId: BENCH, targetSets: 1, targetReps: 5, restSeconds: 0 }];
+    const push = await createRoutine(db, { name: 'Push', items });
+    const pull = await createRoutine(db, { name: 'Pull', items });
+    async function train(routineId: string, at: string) {
+      const id = await startWorkout(db, { routineId, now: at });
+      const { s } = (await db.get<{ s: string }>(
+        'SELECT s.id AS s FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id WHERE we.workout_id = ?',
+        [id],
+      ))!;
+      await db.run('UPDATE sets SET weight_kg = 60, reps = 5 WHERE id = ?', [s]);
+      await completeSet(db, s, at);
+      return id;
+    }
+    await finishWorkout(db, await train(push, '2026-06-01T10:00:00Z'), '2026-06-01T11:00:00Z');
+    await finishWorkout(db, await train(push, '2026-06-08T10:00:00Z'), '2026-06-08T11:00:00Z');
+    await logWorkout('2026-06-09T10:00:00Z', [[BENCH, [[60, 5]]]]); // no routine
+    await train(pull, '2026-06-10T10:00:00Z'); // still active
+
+    expect(await lastDoneByRoutine(db)).toEqual({ [push]: '2026-06-08T10:00:00Z' });
+    await deleteRoutine(db, push);
+    expect(await lastDoneByRoutine(db)).toEqual({});
+  });
+});
+
+describe('monthTotals', () => {
+  test('workouts and volume per Lisbon month, newest first', async () => {
+    await logWorkout('2025-12-31T23:30:00Z', [[BENCH, [[50, 10]]]]); // still 2025 in Lisbon
+    await logWorkout('2026-01-01T00:30:00Z', [[BENCH, [[60, 5]]]]);
+    await logWorkout('2026-05-31T23:30:00Z', [[SQUAT, [[40, 10, { warmup: true }], [100, 5]]]]); // 1 June in Lisbon
+    await logWorkout('2026-06-10T10:00:00Z', [[SQUAT, [[100, 5]]]]);
+    await startWorkout(db, { now: '2026-06-17T10:00:00Z' });
+
+    expect(await monthTotals(db)).toEqual([
+      { month: '2026-06', workouts: 2, volumeKg: 1000 },
+      { month: '2026-01', workouts: 1, volumeKg: 300 },
+      { month: '2025-12', workouts: 1, volumeKg: 500 },
+    ]);
+  });
+
+  test('nothing without workouts', async () => {
+    expect(await monthTotals(db)).toEqual([]);
+  });
+});
+
+describe('bestE1rmByExercise', () => {
+  test('the best of the valid sets of finished workouts, for the exercises that have one', async () => {
+    await logWorkout('2026-06-01T10:00:00Z', [[BENCH, [[120, 5, { warmup: true }], [80, 5], [85, 3]]], [FLYES, [[10, 20]]]]);
+    await logWorkout('2026-06-08T10:00:00Z', [[SQUAT, [[100, 1]]]]);
+    const active = await startWorkout(db, { now: '2026-06-17T10:00:00Z' });
+    const weId = await addExercise(db, active, SQUAT);
+    await completeSet(db, await addSet(db, weId, { weightKg: 200, reps: 1 }), '2026-06-17T10:05:00Z');
+
+    expect(await bestE1rmByExercise(db)).toEqual({ [BENCH]: 93.5, [SQUAT]: 100 }); // FLYES: over 12 reps
   });
 });

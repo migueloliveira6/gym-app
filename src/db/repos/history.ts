@@ -262,3 +262,69 @@ export async function exerciseSessions(db: Db, exerciseId: string): Promise<Exer
   }
   return [...sessions.values()].reverse();
 }
+
+/** The Lisbon day of each finished workout from `sinceDate` (YYYY-MM-DD) on, oldest first. */
+export async function trainingDays(db: Db, sinceDate: string): Promise<string[]> {
+  // Lisbon is never behind UTC, so nothing from that day on started before the UTC day before it.
+  const from = new Date(Date.parse(`${sinceDate}T00:00:00Z`) - 86_400_000).toISOString();
+  const rows = await db.all<{ started_at: string }>(
+    'SELECT started_at FROM workouts WHERE ended_at IS NOT NULL AND started_at >= ? ORDER BY started_at',
+    [from],
+  );
+  return rows.map((r) => toLisbonDate(r.started_at)).filter((day) => day >= sinceDate);
+}
+
+/** When each routine was last done (start of its last finished workout), by routine id. */
+export async function lastDoneByRoutine(db: Db): Promise<Record<string, string>> {
+  const rows = await db.all<{ routine_id: string; last: string }>(
+    `SELECT routine_id, MAX(started_at) AS last FROM workouts
+     WHERE ended_at IS NOT NULL AND routine_id IS NOT NULL GROUP BY routine_id`,
+  );
+  return Object.fromEntries(rows.map((r) => [r.routine_id, r.last]));
+}
+
+export type MonthTotal = { /** YYYY-MM, in Lisbon. */ month: string; workouts: number; volumeKg: number };
+
+/** Finished workouts and volume of each month that has any, newest first. */
+export async function monthTotals(db: Db): Promise<MonthTotal[]> {
+  const workouts = await db.all<{ id: string; started_at: string }>(
+    'SELECT id, started_at FROM workouts WHERE ended_at IS NOT NULL ORDER BY started_at DESC',
+  );
+  const sets = new Map<string, HistorySet[]>();
+  const rows = await db.all<SetRow & { workout_id: string }>(
+    `SELECT s.*, we.workout_id FROM sets s
+     JOIN workout_exercises we ON we.id = s.workout_exercise_id
+     JOIN workouts w ON w.id = we.workout_id
+     WHERE w.ended_at IS NOT NULL`,
+  );
+  for (const r of rows) sets.set(r.workout_id, [...(sets.get(r.workout_id) ?? []), toHistorySet(r)]);
+
+  const months = new Map<string, MonthTotal>();
+  for (const w of workouts) {
+    const month = toLisbonDate(w.started_at).slice(0, 7);
+    const total = months.get(month) ?? { month, workouts: 0, volumeKg: 0 };
+    months.set(month, {
+      month,
+      workouts: total.workouts + 1,
+      volumeKg: total.volumeKg + totalVolume(sets.get(w.id) ?? []),
+    });
+  }
+  return [...months.values()];
+}
+
+/** The best e1RM of each exercise that has one, from the valid sets of finished workouts. */
+export async function bestE1rmByExercise(db: Db): Promise<Record<string, number>> {
+  const rows = await db.all<SetRow & { exercise_id: string }>(
+    `SELECT s.*, we.exercise_id FROM sets s
+     JOIN workout_exercises we ON we.id = s.workout_exercise_id
+     JOIN workouts w ON w.id = we.workout_id
+     WHERE w.ended_at IS NOT NULL`,
+  );
+  const best: Record<string, number> = {};
+  for (const r of rows) {
+    const set = toPerformed(toHistorySet(r));
+    const e1rm = isValidSet(set) ? estimateE1rm(set.weightKg, set.reps) : null;
+    if (e1rm !== null && e1rm > (best[r.exercise_id] ?? 0)) best[r.exercise_id] = e1rm;
+  }
+  return best;
+}

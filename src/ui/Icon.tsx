@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -31,19 +32,21 @@ export type IconName = keyof typeof STROKED | keyof typeof FILLED;
 /** Decorative: the control around it carries the spoken name. */
 export function Icon({ name, size = 22, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {name in FILLED ? (
-        <Path d={FILLED[name as keyof typeof FILLED]} fill={color} />
-      ) : (
-        <Path
-          d={STROKED[name as keyof typeof STROKED]}
-          fill="none"
-          stroke={color}
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      )}
-    </Svg>
+    <View aria-hidden>
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        {name in FILLED ? (
+          <Path d={FILLED[name as keyof typeof FILLED]} fill={color} />
+        ) : (
+          <Path
+            d={STROKED[name as keyof typeof STROKED]}
+            fill="none"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+      </Svg>
+    </View>
   );
 }

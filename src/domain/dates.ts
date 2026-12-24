@@ -5,6 +5,11 @@
 
 const TIME_ZONE = 'Europe/Lisbon';
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MONTH_NAMES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+];
+const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 const lisbonFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: TIME_ZONE,
@@ -51,4 +56,16 @@ export function formatLisbonDateTime(iso: string): string {
 export function formatShortDay(date: string): string {
   const [, month, day] = date.split('-');
   return `${Number(day)} ${MONTHS[Number(month) - 1]}`;
+}
+
+/** The weekday of a YYYY-MM-DD date (already in Lisbon), e.g. "qua". */
+export function formatWeekday(date: string): string {
+  return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+}
+
+/** A YYYY-MM month: "Dezembro", or "Dezembro 2025" when it is not in `currentYear`. */
+export function monthName(month: string, currentYear: string): string {
+  const [year, number] = month.split('-');
+  const name = MONTH_NAMES[Number(number) - 1];
+  return year === currentYear ? name : `${name} ${year}`;
 }
