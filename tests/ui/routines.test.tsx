@@ -21,7 +21,7 @@ afterEach(() => jest.restoreAllMocks());
 
 test('with no routines the home screen says so', async () => {
   await openHome(await createSeededDb());
-  expect(await screen.findByText('Ainda não tens rotinas.')).toBeTruthy();
+  expect(await screen.findByText('Cria a tua primeira rotina')).toBeTruthy();
 });
 
 test('a new routine with two exercises shows up on the home screen', async () => {
@@ -38,7 +38,7 @@ test('a new routine with two exercises shows up on the home screen', async () =>
   await press('Guardar');
 
   expect(await screen.findByText('Push')).toBeTruthy();
-  expect(screen.getByText('Barbell Bench Press - Medium Grip, Dumbbell Flyes')).toBeTruthy();
+  expect(screen.getByText('Ainda não feita, 2 exercícios')).toBeTruthy();
   const [summary] = await listRoutines(db);
   const routine = await getRoutine(db, summary.id);
   expect(routine?.items.map((i) => [i.exerciseId, i.targetSets, i.targetReps, i.restSeconds])).toEqual([
@@ -90,7 +90,7 @@ test('editing a routine removes an exercise', async () => {
   await fireEvent.press(await screen.findByRole('button', { name: 'Remover Barbell Bench Press - Medium Grip' }));
   await press('Guardar');
 
-  await screen.findByText('Dumbbell Flyes');
+  await screen.findByText('Ainda não feita, 1 exercício');
   expect((await getRoutine(db, id))?.items.map((i) => i.exerciseId)).toEqual([FLYES]);
 });
 
@@ -116,5 +116,5 @@ test('deleting a routine asks first, then removes it', async () => {
   await act(async () => confirm?.onPress?.());
 
   await waitFor(async () => expect(await listRoutines(db)).toHaveLength(0));
-  expect(await screen.findByText('Ainda não tens rotinas.')).toBeTruthy();
+  expect(await screen.findByText('Cria a tua primeira rotina')).toBeTruthy();
 });

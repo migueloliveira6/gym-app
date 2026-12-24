@@ -1,6 +1,7 @@
 import type { Db } from '@/db/Db';
 import { seedExercises, type SeedExercise } from '@/db/repos/exercises';
-import { addExercise, addSet, completeSet, finishWorkout, startWorkout } from '@/db/repos/workouts';
+import { addExercise, addSet, completeSet, finishWorkout, getActiveWorkout, startWorkout, updateSet } from '@/db/repos/workouts';
+import { toLisbonDate } from '@/domain/dates';
 
 import { createMemoryDb } from './memoryDb';
 
@@ -47,4 +48,23 @@ export async function logWorkout(
   }
   await finishWorkout(db, id, new Date(Date.parse(startedAt) + 3_600_000).toISOString());
   return id;
+}
+
+/** Does and finishes a routine: every planned set at 60 kg × 5. */
+export async function trainRoutine(db: Db, routineId: string, startedAt: string): Promise<string> {
+  const id = await startWorkout(db, { routineId, now: startedAt });
+  for (const exercise of (await getActiveWorkout(db))!.exercises) {
+    for (const set of exercise.sets) {
+      await updateSet(db, set.id, { weightKg: 60, reps: 5 });
+      await completeSet(db, set.id, startedAt);
+    }
+  }
+  await finishWorkout(db, id, new Date(Date.parse(startedAt) + 3_600_000).toISOString());
+  return id;
+}
+
+/** Noon (UTC) of the Lisbon day `days` before today, so tests never sit on a day's edge. */
+export function daysAgo(days: number): string {
+  const today = Date.parse(`${toLisbonDate(new Date().toISOString())}T12:00:00Z`);
+  return new Date(today - days * 86_400_000).toISOString();
 }

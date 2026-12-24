@@ -4,6 +4,8 @@ import { FlatList, KeyboardAvoidingView, ScrollView, StyleSheet, View, type Flat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from './controls';
+import { useDockSpace } from './Dock';
+import { ResumePill } from './ResumePill';
 import { Text } from './Text';
 import { colors, gutter, maxWidth, touchTarget } from './theme';
 
@@ -63,9 +65,16 @@ export function Halves({ bar, top, children }: { bar: ReactNode; top: ReactNode;
   );
 }
 
-/** Two halves that scroll together. `space` is the room left free at the end (see useDockSpace). */
-export function HalvesScroll({ bar, top, children, space = 0 }: { bar: ReactNode; top: ReactNode; children: ReactNode; space?: number }) {
+/** Room at the end of what scrolls: for the dock in a tab, for the system bar in the other screens. */
+function useEndSpace(tab: boolean): number {
   const { bottom } = useSafeAreaInsets();
+  const dock = useDockSpace();
+  return tab ? dock : bottom + 24;
+}
+
+/** Two halves that scroll together. In a `tab`, leaves room for the dock and offers "Retomar". */
+export function HalvesScroll({ bar, top, children, tab = false }: { bar: ReactNode; top: ReactNode; children: ReactNode; tab?: boolean }) {
+  const space = useEndSpace(tab);
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding">
       <Head>{bar}</Head>
@@ -73,27 +82,30 @@ export function HalvesScroll({ bar, top, children, space = 0 }: { bar: ReactNode
         <View style={styles.behind} />
         <ScrollView contentContainerStyle={[styles.grow, styles.sage]} keyboardShouldPersistTaps="handled">
           <Column style={styles.top}>{top}</Column>
-          <View style={[styles.sheet, styles.grow, { paddingBottom: Math.max(space, bottom + 24) }]}>
+          <View style={[styles.sheet, styles.grow, { paddingBottom: space }]}>
             <Column>{children}</Column>
           </View>
         </ScrollView>
       </View>
+      {tab && <ResumePill />}
     </KeyboardAvoidingView>
   );
 }
 
+type HalvesListProps<T> = {
+  bar: ReactNode;
+  top: ReactNode;
+  tab?: boolean;
+  /** Shown instead of the items when there are none. */
+  empty?: ReactNode;
+  /** Pinned under the list, above the dock. */
+  footer?: ReactNode;
+  renderItem: (item: T, index: number) => ReactNode;
+} & Pick<FlatListProps<T>, 'data' | 'keyExtractor' | 'onEndReached' | 'extraData'>;
+
 /** Two halves where the bottom one is a long list; the top one scrolls away with it. */
-export function HalvesList<T>({
-  bar,
-  top,
-  space = 0,
-  footer,
-  ...list
-}: { bar: ReactNode; top: ReactNode; space?: number; /** Pinned under the list. */ footer?: ReactNode } & Omit<
-  FlatListProps<T>,
-  'ListHeaderComponent' | 'contentContainerStyle' | 'style'
->) {
-  const { bottom } = useSafeAreaInsets();
+export function HalvesList<T>({ bar, top, tab = false, empty, footer, renderItem, ...list }: HalvesListProps<T>) {
+  const space = useEndSpace(tab);
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding">
       <Head>{bar}</Head>
@@ -102,16 +114,19 @@ export function HalvesList<T>({
         <FlatList
           keyboardShouldPersistTaps="handled"
           {...list}
+          renderItem={({ item, index }) => <Column>{renderItem(item, index)}</Column>}
+          ListEmptyComponent={empty ? <Column>{empty}</Column> : undefined}
           ListHeaderComponent={
             <View style={styles.sage}>
               <Column style={styles.top}>{top}</Column>
               <View style={styles.cap} />
             </View>
           }
-          contentContainerStyle={[styles.grow, styles.inkBack, { paddingBottom: Math.max(space, bottom + 24) }]}
+          contentContainerStyle={[styles.grow, styles.inkBack, { paddingBottom: footer ? 0 : space }]}
         />
       </View>
-      {footer}
+      {footer && <Column style={{ paddingTop: 12, paddingBottom: space }}>{footer}</Column>}
+      {tab && <ResumePill />}
     </KeyboardAvoidingView>
   );
 }

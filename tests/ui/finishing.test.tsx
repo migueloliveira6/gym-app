@@ -63,8 +63,8 @@ describe('active workout', () => {
 describe('empty states have an action', () => {
   test('no routines: explains them, with the one "Nova rotina" button', async () => {
     await render(await createSeededDb(), '/');
-    expect(await screen.findByText('Ainda não tens rotinas.')).toBeTruthy();
-    expect(screen.getByText(/Uma rotina guarda os exercícios/)).toBeTruthy();
+    expect(await screen.findByText('Cria a tua primeira rotina')).toBeTruthy();
+    expect(screen.getByText(/Guarda os exercícios, as séries e o descanso/)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Nova rotina' })).toHaveLength(1);
   });
 

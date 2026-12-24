@@ -49,3 +49,9 @@ export const sortedOptions = (labels: Record<string, string>) =>
 /** Filter chips for the exercise lists (Exercícios tab and the routine's exercise picker). */
 export const MUSCLE_OPTIONS = sortedOptions(MUSCLE_LABELS);
 export const EQUIPMENT_OPTIONS = sortedOptions(EQUIPMENT_LABELS);
+
+/** "1 série", "3 séries"; `none` replaces a zero ("Nenhum treino"). */
+export function count(n: number, one: string, many: string, none?: string): string {
+  if (n === 0 && none) return `${none} ${one}`;
+  return `${n} ${n === 1 ? one : many}`;
+}

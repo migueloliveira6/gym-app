@@ -10,17 +10,19 @@ import { Icon } from './Icon';
 import { Text } from './Text';
 import { colors, maxWidth } from './theme';
 import { useElapsed } from './useElapsed';
+import { useKeyboardOpen } from './useKeyboardOpen';
 
 /** Above the dock, in every tab: goes back to the workout in progress. Nothing without one. */
 export function ResumePill() {
   const store = useActiveWorkoutStore();
   const workout = useActiveWorkout((s) => s.workout);
+  const typing = useKeyboardOpen();
   useFocusEffect(
     useCallback(() => {
       store.getState().load();
     }, [store]),
   );
-  return workout && <Pill workout={workout} />;
+  return workout && !typing && <Pill workout={workout} />;
 }
 
 function Pill({ workout }: { workout: ActiveWorkout }) {

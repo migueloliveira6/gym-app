@@ -3,6 +3,11 @@ export function formatKg(kg: number): string {
   return String(Math.round(kg * 100) / 100).replace('.', ',');
 }
 
+/** A volume in kg, with the thousands apart: 6820 -> "6 820" (non-breaking spaces). */
+export function formatVolume(kg: number): string {
+  return formatKg(kg).replace(/\B(?=(\d{3})+(?!\d))(?<!,\d*)/g, '\u00a0');
+}
+
 /** Seconds as m:ss, or h:mm:ss from one hour up. Partial seconds round down; negatives show 0:00. */
 export function formatDuration(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));

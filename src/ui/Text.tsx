@@ -16,6 +16,7 @@ export function Text({ size = 16, weight = 500, color = colors.text, tabular, st
   const large = size >= 28;
   return (
     <RNText
+      maxFontSizeMultiplier={large ? 1.2 : undefined} // big enough already, and it has to fit
       {...props}
       style={[
         {

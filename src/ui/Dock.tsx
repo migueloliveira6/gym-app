@@ -1,6 +1,5 @@
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, View, type ViewProps } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useActiveWorkout } from '@/state/useActiveWorkout';
@@ -8,6 +7,7 @@ import { useActiveWorkout } from '@/state/useActiveWorkout';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 import { colors, maxWidth } from './theme';
+import { useKeyboardOpen } from './useKeyboardOpen';
 
 const HEIGHT = 60;
 const BOTTOM = 18;
@@ -22,21 +22,15 @@ export function useAboveDock(): number {
 /** Room to leave at the end of a tab's content so the dock (and "Retomar") never covers it. */
 export function useDockSpace(): number {
   const active = useActiveWorkout((s) => s.workout !== null);
-  return useAboveDock() + (active ? PILL_HEIGHT + GAP : 0) + GAP;
+  const aboveDock = useAboveDock();
+  if (useKeyboardOpen()) return GAP; // both are hidden
+  return aboveDock + (active ? PILL_HEIGHT + GAP : 0) + GAP;
 }
 
 /** The floating bar with the four tabs. Out of the way while the keyboard is open. */
 export function Dock({ children, style: _style, ...props }: ViewProps) {
   const { bottom } = useSafeAreaInsets();
-  const [typing, setTyping] = useState(false);
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
+  const typing = useKeyboardOpen();
   return (
     <View {...props} accessibilityRole="tablist" style={[styles.dock, { bottom: bottom + BOTTOM }, typing && styles.hidden]}>
       {children}

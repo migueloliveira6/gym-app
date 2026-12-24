@@ -1,134 +1,166 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useCallback } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import type { Db } from '@/db/Db';
 import { useDb } from '@/db/DbContext';
+import { lastDoneByRoutine, listWorkouts, trainingDays } from '@/db/repos/history';
 import { listRoutines, type RoutineSummary } from '@/db/repos/routines';
+import { toLisbonDate } from '@/domain/dates';
+import { daysAgoLabel, daysBetween, gridStart, weekGrid } from '@/domain/trainingDays';
 import { prepareRestNotifications } from '@/services/restTimer';
 import { useActiveWorkout, useActiveWorkoutStore } from '@/state/useActiveWorkout';
-import { Button } from '@/ui/controls';
-import { Screen } from '@/ui/Screen';
-import { SettingsButton } from '@/ui/SettingsButton';
-import { colors, spacing, touchTarget } from '@/ui/theme';
+import { Button, IconButton, TextButton } from '@/ui/controls';
+import { DotField } from '@/ui/DotField';
+import { HalvesScroll, TopBar } from '@/ui/Halves';
+import { Icon } from '@/ui/Icon';
+import { count } from '@/ui/labels';
+import { Text } from '@/ui/Text';
+import { colors } from '@/ui/theme';
+import { useFocusData } from '@/ui/useFocusData';
 
-const openWorkout = (id: string) => router.push({ pathname: '/workout/[id]', params: { id } });
+type Routine = RoutineSummary & { /** Lisbon day it was last done. */ lastDone: string | null };
+
+async function loadHome(db: Db) {
+  const today = toLisbonDate(new Date().toISOString());
+  const [days, latest, routines, lastDone] = await Promise.all([
+    trainingDays(db, gridStart(today)),
+    listWorkouts(db, { limit: 1 }),
+    listRoutines(db),
+    lastDoneByRoutine(db),
+  ]);
+  const withDate = routines.map((r): Routine => ({ ...r, lastDone: lastDone[r.id] ? toLisbonDate(lastDone[r.id]) : null }));
+  // Longest without training first; the ones never done go last. Ties stay in alphabetical order.
+  withDate.sort((a, b) => (a.lastDone ?? '9').localeCompare(b.lastDone ?? '9'));
+  return { today, days, firstUse: latest.length === 0, routines: withDate };
+}
 
 export default function HomeScreen() {
   const db = useDb();
   const store = useActiveWorkoutStore();
   const active = useActiveWorkout((s) => s.workout);
-  const [routines, setRoutines] = useState<RoutineSummary[] | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      let current = true;
-      listRoutines(db).then((rows) => current && setRoutines(rows));
-      store.getState().load();
-      return () => {
-        current = false;
-      };
-    }, [db, store]),
-  );
+  const data = useFocusData(useCallback(() => loadHome(db), [db]));
 
   async function start(routineId?: string) {
     prepareRestNotifications(); // channel + permission prompt the first time; the timer works without it
     try {
-      openWorkout(await store.getState().start({ routineId }));
+      const id = await store.getState().start({ routineId });
+      router.push({ pathname: '/workout/[id]', params: { id } });
     } catch {
       await store.getState().load(); // e.g. a workout was already active: show "Retomar treino"
     }
   }
 
   return (
-    <Screen tab title="Início" action={<SettingsButton />}>
-      {!active && <Button label="Treino vazio" onPress={() => start()} />}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.section}>Rotinas</Text>
-        {routines && routines.length > 0 && <NewRoutineButton />}
-      </View>
-      <FlatList
-        data={routines ?? []}
-        keyExtractor={(r) => r.id}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={routines ? <NoRoutines /> : undefined}
-        renderItem={({ item }) => (
-          <RoutineCard routine={item} onStart={active ? undefined : () => start(item.id)} />
-        )}
-      />
-    </Screen>
+    <HalvesScroll
+      tab
+      bar={
+        <TopBar
+          title="Início"
+          actions={<IconButton label="Definições" icon="gear" color={colors.ink} onPress={() => router.push('/settings')} />}
+        />
+      }
+      top={
+        data && (
+          <>
+            <Text size={40} weight={800} color={colors.ink} style={styles.headline}>
+              {data.firstUse ? 'Hoje é o primeiro dia' : `${count(data.days.length, 'treino', 'treinos', 'Nenhum')} em 12 semanas`}
+            </Text>
+            <DotField weeks={weekGrid(data.today, data.days)} />
+          </>
+        )
+      }
+    >
+      {data?.routines.length === 0 && <FirstRoutine onStart={active ? undefined : () => start()} />}
+      {data !== null && data.routines.length > 0 && (
+        <>
+          <View style={styles.header}>
+            <Text size={20} weight={700} accessibilityRole="header" style={styles.title}>
+              Treinar
+            </Text>
+            {!active && <TextButton label="Treino vazio" onPress={() => start()} />}
+            <TextButton label="Rotina" accessibilityLabel="Nova rotina" icon="plus" onPress={newRoutine} />
+          </View>
+          <View style={styles.list}>
+            {data.routines.map((routine, i) => (
+              <RoutineRow
+                key={routine.id}
+                routine={routine}
+                today={data.today}
+                next={i === 0 && !active}
+                onStart={active ? undefined : () => start(routine.id)}
+              />
+            ))}
+          </View>
+        </>
+      )}
+    </HalvesScroll>
   );
 }
 
-function NewRoutineButton() {
-  return <Button label="Nova rotina" variant="secondary" onPress={() => router.push('/routine/new')} />;
-}
+const newRoutine = () => router.push('/routine/new');
 
-function NoRoutines() {
+function FirstRoutine({ onStart }: { onStart?: () => void }) {
   return (
-    <View style={styles.emptyBox}>
-      <Text style={styles.empty}>Ainda não tens rotinas.</Text>
-      <Text style={styles.emptyHint}>
-        Uma rotina guarda os exercícios, as séries e o descanso de um treino que repetes. Também podes começar um
-        treino vazio.
+    <>
+      <Text size={20} weight={700} accessibilityRole="header">
+        Cria a tua primeira rotina
       </Text>
-      <NewRoutineButton />
-    </View>
+      <Text color={colors.textMuted} style={styles.explain}>
+        Guarda os exercícios, as séries e o descanso de um treino que repetes. Depois é só tocar para começar.
+      </Text>
+      <View style={styles.buttons}>
+        <Button label="Nova rotina" icon="plus" onPress={newRoutine} style={styles.button} />
+        {onStart && <Button label="Treino vazio" variant="secondary" onPress={onStart} style={styles.button} />}
+      </View>
+    </>
   );
 }
 
-/** Tapping the card starts the routine (when no workout is active); "Editar" opens the editor. */
-function RoutineCard({ routine, onStart }: { routine: RoutineSummary; onStart?: () => void }) {
+/** Tapping the row starts the routine (when no workout is active); ⋯ opens the editor. */
+function RoutineRow({ routine, today, next, onStart }: { routine: Routine; today: string; next: boolean; onStart?: () => void }) {
+  const done = routine.lastDone ? daysAgoLabel(daysBetween(routine.lastDone, today)) : 'Ainda não feita';
+  const muted = next ? colors.activeMuted : colors.textMuted;
   return (
-    <View style={styles.card}>
+    <View style={[styles.row, next && styles.rowNext]}>
       <Pressable
         accessibilityRole={onStart ? 'button' : undefined}
         accessibilityLabel={onStart ? `Iniciar ${routine.name}` : undefined}
         disabled={!onStart}
         onPress={onStart}
-        style={styles.cardText}
+        style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
       >
-        <Text style={styles.cardTitle}>{routine.name}</Text>
-        <Text style={styles.cardSubtitle} numberOfLines={2}>
-          {routine.exerciseNames.length ? routine.exerciseNames.join(', ') : 'Sem exercícios'}
-        </Text>
+        {onStart && <Icon name="play" color={colors.sage} />}
+        <View style={styles.rowText}>
+          <Text size={18} weight={700} numberOfLines={1}>
+            {routine.name}
+          </Text>
+          <Text size={14} color={muted} numberOfLines={1}>
+            {`${done}, ${count(routine.exerciseNames.length, 'exercício', 'exercícios')}`}
+          </Text>
+        </View>
       </Pressable>
-      <Button
-        label="Editar"
-        variant="secondary"
+      <IconButton
+        label={`Editar ${routine.name}`}
+        icon="more"
+        color={muted}
         onPress={() => router.push({ pathname: '/routine/[id]', params: { id: routine.id } })}
-        accessibilityLabel={`Editar ${routine.name}`}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  section: { color: colors.text, fontSize: 20, fontWeight: '600' },
-  list: { gap: spacing.sm, paddingBottom: spacing.lg },
-  empty: { color: colors.text, textAlign: 'center', fontSize: 16 },
-  emptyHint: { color: colors.textMuted, textAlign: 'center' },
-  emptyBox: { gap: spacing.sm, marginTop: spacing.lg, alignItems: 'center' },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: '#14301F',
-    borderColor: colors.accent,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: spacing.md,
-  },
-  bannerLabel: { color: colors.accent, fontSize: 13, fontWeight: '600' },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    padding: spacing.md,
-  },
-  cardText: { flex: 1, gap: 2, minHeight: touchTarget, justifyContent: 'center' },
-  cardTitle: { color: colors.text, fontSize: 17, fontWeight: '600' },
-  cardSubtitle: { color: colors.textMuted, fontSize: 13 },
+  headline: { marginTop: 6, marginBottom: 18 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -10, marginBottom: 6 },
+  title: { flex: 1 },
+  list: { gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', borderRadius: 20, backgroundColor: colors.card, paddingRight: 6 },
+  rowNext: { backgroundColor: colors.active },
+  rowMain: { flex: 1, minHeight: 66, paddingLeft: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  rowText: { flex: 1 },
+  pressed: { opacity: 0.6 },
+  explain: { marginTop: 6 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 20 },
+  button: { flexGrow: 1 },
 });
