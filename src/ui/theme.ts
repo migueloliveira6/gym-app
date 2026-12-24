@@ -34,7 +34,7 @@ export const colors = {
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 
-/** Minimum touch target, in dp (plan: at least 48). Smaller drawings reach it with hitSlop. */
+/** Minimum touch target, in dp (plan: at least 48). Smaller drawings sit inside a taller Pressable. */
 export const touchTarget = 48;
 
 /** Side margin of the content, and its widest column (on wide windows it stays centred). */

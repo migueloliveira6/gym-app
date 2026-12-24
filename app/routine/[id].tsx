@@ -111,9 +111,9 @@ export default function RoutineEditorScreen() {
           <View key={item.key} style={styles.card}>
             <View style={styles.cardHeader}>
               <Text style={styles.cardTitle}>{item.exerciseName}</Text>
-              <IconButton label={`Subir ${item.exerciseName}`} symbol="↑" onPress={() => move(index, -1)} />
-              <IconButton label={`Descer ${item.exerciseName}`} symbol="↓" onPress={() => move(index, 1)} />
-              <IconButton
+              <SymbolButton label={`Subir ${item.exerciseName}`} symbol="↑" onPress={() => move(index, -1)} />
+              <SymbolButton label={`Descer ${item.exerciseName}`} symbol="↓" onPress={() => move(index, 1)} />
+              <SymbolButton
                 label={`Remover ${item.exerciseName}`}
                 symbol="✕"
                 onPress={() => setItems((current) => current.filter((i) => i.key !== item.key))}
@@ -164,7 +164,7 @@ export default function RoutineEditorScreen() {
   );
 }
 
-function IconButton({ label, symbol, onPress }: { label: string; symbol: string; onPress: () => void }) {
+function SymbolButton({ label, symbol, onPress }: { label: string; symbol: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.iconButton}>
       <Text style={styles.iconText}>{symbol}</Text>

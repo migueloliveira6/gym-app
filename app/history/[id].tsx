@@ -16,7 +16,7 @@ import { formatLisbonDateTime } from '@/domain/dates';
 import { formatDurationShort, formatKg } from '@/domain/format';
 import { parseDecimal } from '@/domain/parseDecimal';
 import { showAlert } from '@/ui/alert';
-import { Button, IconButton } from '@/ui/controls';
+import { Button, SymbolButton } from '@/ui/controls';
 import { colors, spacing, tabularNums, touchTarget } from '@/ui/theme';
 
 /** A past workout: its sets, correcting them, and deleting the whole workout. */
@@ -192,7 +192,7 @@ function EditableSet({
           selectTextOnFocus
           style={[styles.input, tabularNums]}
         />
-        <IconButton label={`Remover ${where}`} symbol="✕" onPress={confirmRemove} />
+        <SymbolButton label={`Remover ${where}`} symbol="✕" onPress={confirmRemove} />
       </View>
       {error && <Text style={styles.error}>{error}</Text>}
     </View>
