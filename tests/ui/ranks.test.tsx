@@ -105,23 +105,49 @@ describe('settings screen', () => {
 });
 
 describe('end-of-workout summary', () => {
-  test('shows the rank-ups this workout brought', async () => {
+  /** Does one bench set in a new workout and finishes it, after an earlier 60 kg × 1 (Prata). */
+  async function finishAfter(set: { weightKg: number; reps: number }, { ranks = true } = {}) {
     const db = await createSeededDb();
-    await setBodyweight(db, '2026-06-01', 80);
-    await setSetting(db, 'sex', 'male');
-    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[60, 1]]]]); // Prata
-    const id = await startWorkout(db, { now: new Date().toISOString() });
+    if (ranks) {
+      await setBodyweight(db, '2026-06-01', 80);
+      await setSetting(db, 'sex', 'male');
+    }
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[60, 1]]]]);
+    const id = await startWorkout(db, { name: 'Push', now: new Date().toISOString() });
     const weId = await addExercise(db, id, BENCH);
-    await completeSet(db, await addSet(db, weId, { weightKg: 100, reps: 1 }), new Date().toISOString()); // Ouro
+    await completeSet(db, await addSet(db, weId, set), new Date().toISOString());
 
     const alert = jest.spyOn(Alert, 'alert');
     await render(db, `/workout/${id}`);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Terminar treino' }));
+    await fireEvent.press((await screen.findAllByRole('button', { name: 'Terminar treino' }))[0]);
     const buttons: AlertButton[] = alert.mock.calls.at(-1)?.[2] ?? [];
     await act(async () => buttons.find((b) => b.style === 'default')?.onPress?.());
+    await screen.findByRole('button', { name: 'Voltar ao início' });
+  }
 
-    expect(await screen.findByText('Subidas de rank')).toBeTruthy();
-    expect(screen.getByText('Supino: Prata → Ouro')).toBeTruthy();
-    expect(screen.getByText('Geral: Prata → Ouro')).toBeTruthy();
+  test('a rank-up is the headline, and the others are listed', async () => {
+    await finishAfter({ weightKg: 100, reps: 1 }); // Ouro
+    expect(screen.getByText('Subiste a')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Ouro' })).toBeTruthy();
+    expect(screen.getByText('Subidas de rank')).toBeTruthy();
+    expect(screen.getByLabelText('Supino: de Prata para Ouro')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Geral: /)).toBeNull(); // already the headline
+  });
+
+  test('without a rank-up, the records are the headline', async () => {
+    await finishAfter({ weightKg: 100, reps: 1 }, { ranks: false });
+    expect(screen.getByText('2 recordes')).toBeTruthy();
+    expect(screen.getByText('Peso máximo')).toBeTruthy();
+    expect(screen.getByText('100 kg × 1')).toBeTruthy();
+    expect(screen.getByText('1RM estimado')).toBeTruthy();
+    expect(screen.queryByText('Subidas de rank')).toBeNull();
+  });
+
+  test('with neither, it just says the workout is done, with its numbers', async () => {
+    await finishAfter({ weightKg: 50, reps: 2 }, { ranks: false });
+    expect(screen.getByText('Push terminado')).toBeTruthy();
+    expect(screen.getByLabelText('100 kg de volume')).toBeTruthy();
+    expect(screen.getByLabelText('1 série')).toBeTruthy();
+    expect(screen.getByText('Nenhum recorde desta vez.')).toBeTruthy();
   });
 });
