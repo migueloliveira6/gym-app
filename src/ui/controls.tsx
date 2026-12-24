@@ -84,17 +84,6 @@ export function IconButton({ label, icon, onPress, color = colors.textMuted, siz
   );
 }
 
-/** The old text-symbol button, for the screens not redesigned yet. */
-export function SymbolButton({ label, symbol, onPress }: { label: string; symbol: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.iconButton}>
-      <Text size={20} color={colors.textMuted}>
-        {symbol}
-      </Text>
-    </Pressable>
-  );
-}
-
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
     <Pressable

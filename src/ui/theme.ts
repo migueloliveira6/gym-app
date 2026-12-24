@@ -26,12 +26,6 @@ export const colors = {
   fill: '#32746D', // shapes only: not enough contrast for text
   danger: '#F49A8C',
   shade: 'rgba(1, 21, 2, 0.62)', // over the screen, behind a sheet
-  // Old names, used by the screens not redesigned yet
-  background: '#011502',
-  surface: '#01200F',
-  surfaceRaised: '#104F55',
-  border: '#12382B',
-  accent: '#9EC5AB',
 } as const;
 
 /** From no rank to Diamante. Only on the dark half. */

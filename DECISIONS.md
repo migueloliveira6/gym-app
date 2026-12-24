@@ -230,10 +230,34 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
   - Importar uma cópia na web (`<input type="file">`) não foi testado no browser.
 - **Deploy:** não foi feito, porque precisa da tua conta Vercel e publica a app. Os passos estão no `README.md`.
 
+## Redesenho: "Duas metades"
+
+O desenho aprovado está em `docs/superpowers/specs/2026-12-24-duas-metades-design.md` e o plano em `docs/superpowers/plans/2026-12-24-duas-metades.md`. A metade de cima (verde-claro) é para ler; a de baixo (quase preta) é para tocar. Não há migrações nem dependências novas.
+
+- **Barra própria em baixo, em vez das tabs nativas** (substitui a decisão da Tarefa 1). Na web, as tabs nativas ficavam em cima. A barra é feita com `expo-router/ui` (`src/ui/Dock.tsx`) e é igual no Android e na web. O `TabSlot` cresce por defeito com o conteúdo, o que punha a pesquisa fora do ecrã na web: no `app/(tabs)/_layout.tsx` está limitado à janela.
+- **Letra Figtree** (licença OFL, em `assets/fonts/`), guardada na app para funcionar sem internet. Os ícones são desenhados em `src/ui/Icon.tsx`. O `expo-symbols` fica no `package.json` só porque o `expo-router` o exige.
+- **Início:** as rotinas aparecem por ordem de há mais tempo sem serem feitas, e a primeira é a sugerida. "Hoje é o primeiro dia" fica até ao primeiro treino terminado, mesmo que já haja rotinas.
+- **Treino ativo, um exercício de cada vez** (regras em `src/domain/workoutFlow.ts`):
+  - Mostra o exercício da última série feita, ou o seguinte que tenha séries por fazer. Tudo sai das séries guardadas, por isso é igual depois de fechar a app.
+  - Se fores ver outro exercício (setas, lista ou correção), fica nesse até ao próximo ✓. Isto só vive em memória (`chosen`).
+  - O peso e as reps sugeridos são os da última série feita hoje ou, na primeira, os da mesma série da última vez. Aparecem mais apagados e só se guardam com ✓ ou quando os mudas. Os aquecimentos não recebem nem dão sugestões.
+  - − e + mudam 2,5 kg e 1 rep.
+  - Uma série feita pode ser corrigida sem a desfazer. Não aceita 0 reps nem, com pesos, 0 kg.
+  - Ao adicionar um exercício, a primeira série é criada logo.
+  - Um exercício com tudo feito mostra "Adicionar série" e "Continuar em …", e não um "Desfazer" grande, que convidava a enganos.
+- **Descanso em ecrã inteiro.** ✓ e "Saltar" ficam no mesmo sítio, por isso um toque nos 0,6 s a seguir à troca não conta: não regista uma série nem perde o descanso sem querer. O anel é medido pelo descanso previsto para o exercício ou, se for maior, pelo tempo que havia depois de usar +15.
+- **O treino todo é uma rota própria** (`app/workout/all.tsx`), para o gesto de voltar do telemóvel regressar ao treino em vez de sair dele.
+- **Ranks:** deixou de aparecer "× peso corporal" em cada exercício, como no desenho aprovado.
+- **Ações raras no ⋯:** arquivar exercício, editar ou apagar um treino, apagar rotina, mover ou remover exercícios.
+- **Editor de rotina:** os exercícios abrem um de cada vez. Ao entrar estão todos fechados; um acabado de juntar fica aberto.
+- **Web:** `viewport-fit=cover` leva a cor até às margens do ecrã, e `interactive-widget=resizes-content` faz a página encolher com o teclado do Android. O `hitSlop` não funciona na web, por isso os botões pequenos estão dentro de uma área de toque de 48.
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
 
 - Mostrar "Anterior" também nos exercícios de peso corporal (séries com 0 kg).
 - Alarmes exatos para a notificação de descanso (`delivery: 'alarmClock'` e a permissão `USE_EXACT_ALARM`, numa development build), se a entrega por defeito chegar atrasada.
-- Ao adicionar um exercício a um treino, criar logo a primeira série (hoje é preciso tocar em "Adicionar série").
+- Ícone da app, ícone adaptativo e imagem de arranque com as cores novas (`scripts/make-icons.js`). Ficou fora do âmbito do redesenho.
+- Avisar antes de sair do editor de rotina com alterações por guardar (hoje perdem-se, como sempre foi).
+- No Safari do iPhone, o teclado tapa os campos no fundo do ecrã em vez de empurrar a página: usar o `visualViewport`. Não dá para testar aqui.

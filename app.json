@@ -26,8 +26,8 @@
       "shortName": "Treino",
       "lang": "pt-PT",
       "description": "Registo de treinos de ginásio, sem internet.",
-      "themeColor": "#0B0B0E",
-      "backgroundColor": "#0B0B0E",
+      "themeColor": "#9EC5AB",
+      "backgroundColor": "#011502",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -35,7 +35,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0B0B0E",
+          "backgroundColor": "#011502",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160
         }
@@ -46,6 +46,6 @@
     "experiments": {
       "reactCompiler": true
     },
-    "backgroundColor": "#0B0B0E"
+    "backgroundColor": "#011502"
   }
 }
