@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
@@ -10,6 +10,7 @@ import { formatDuration } from '@/domain/format';
 import { showAlert } from '@/ui/alert';
 import { Button, IconButton, Stepper, TextButton } from '@/ui/controls';
 import { ExercisePicker } from '@/ui/ExercisePicker';
+import { goBack } from '@/ui/goBack';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
 import { count } from '@/ui/labels';
 import { Menu, type MenuItem } from '@/ui/Menu';
@@ -37,6 +38,7 @@ export default function RoutineEditorScreen() {
   const [menu, setMenu] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
 
   useEffect(() => {
     if (isNew) return;
@@ -69,6 +71,7 @@ export default function RoutineEditorScreen() {
   }
 
   async function save() {
+    if (saving.current) return;
     if (name.trim() === '') {
       setError('Dá um nome à rotina.');
       return;
@@ -77,12 +80,14 @@ export default function RoutineEditorScreen() {
       name,
       items: items.map(({ exerciseId, targetSets, targetReps, restSeconds }) => ({ exerciseId, targetSets, targetReps, restSeconds })),
     };
+    saving.current = true;
     try {
       if (isNew) await createRoutine(db, input);
       else await updateRoutine(db, id, input);
-      router.back();
+      goBack();
     } catch {
       setError('Não foi possível guardar a rotina.');
+      saving.current = false;
     }
   }
 
@@ -94,7 +99,7 @@ export default function RoutineEditorScreen() {
         style: 'destructive',
         onPress: async () => {
           await deleteRoutine(db, id);
-          router.back();
+          goBack();
         },
       },
     ]);

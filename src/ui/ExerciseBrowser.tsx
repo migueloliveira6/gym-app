@@ -74,7 +74,6 @@ export function ExerciseBrowser({
       footer={
         <View style={styles.footer}>
           <View style={styles.search}>
-            <Icon name="search" size={20} color={colors.sageMuted} />
             <TextInput
               accessibilityLabel="Pesquisar exercícios"
               value={query}
@@ -86,6 +85,9 @@ export function ExerciseBrowser({
               autoFocus={autoFocus}
               returnKeyType="search"
             />
+            <View style={styles.searchIcon}>
+              <Icon name="search" size={20} color={colors.sageMuted} />
+            </View>
           </View>
           {onFilter && <Filters filter={filter} onFilter={onFilter} total={total} />}
         </View>
@@ -170,23 +172,15 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   rowText: { flex: 1 },
   footer: { flexDirection: 'row', gap: 8 },
-  search: {
-    flex: 1,
+  search: { flex: 1, justifyContent: 'center' },
+  searchIcon: { position: 'absolute', left: 16, pointerEvents: 'none' },
+  input: {
+    width: '100%',
     height: touchTarget,
-    paddingLeft: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+    paddingLeft: 46,
+    paddingRight: 16,
     borderRadius: touchTarget / 2,
     backgroundColor: colors.text,
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    height: touchTarget,
-    paddingRight: 16,
-    borderTopRightRadius: touchTarget / 2,
-    borderBottomRightRadius: touchTarget / 2,
     color: colors.ink,
     fontFamily: fontFamily[500],
     fontSize: 16,

@@ -10,9 +10,9 @@ import HomeScreen from '../../app/(tabs)/index';
 import RoutineEditorScreen from '../../app/routine/[id]';
 import { BENCH, createSeededDb, FLYES } from '../helpers/fixtures';
 
-async function openHome(db: Db) {
+async function openHome(db: Db, initialUrl = '/') {
   const wrapper = ({ children }: { children: ReactNode }) => <DbProvider db={db}>{children}</DbProvider>;
-  await renderRouter({ index: HomeScreen, 'routine/[id]': RoutineEditorScreen }, { initialUrl: '/', wrapper });
+  await renderRouter({ index: HomeScreen, 'routine/[id]': RoutineEditorScreen }, { initialUrl, wrapper });
 }
 
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -135,6 +135,29 @@ test('an exercise moves up and down from its menu', async () => {
   await press('Guardar');
   await screen.findByRole('button', { name: 'Editar Push' });
   expect((await getRoutine(db, id))?.items.map((i) => i.exerciseId)).toEqual([FLYES, BENCH]);
+});
+
+test('a double tap on "Guardar" creates only one routine', async () => {
+  const db = await createSeededDb();
+  await openHome(db);
+  await press('Nova rotina');
+  await fireEvent.changeText(await screen.findByLabelText('Nome da rotina'), 'Push');
+  // The second tap comes while the first save is being written (fireEvent would wait for it).
+  const { onClick } = screen.getByRole('button', { name: 'Guardar' }).props;
+  await act(async () => {
+    onClick({});
+    await Promise.resolve();
+    onClick({});
+  });
+  await screen.findByRole('button', { name: 'Editar Push' });
+  expect(await listRoutines(db)).toHaveLength(1);
+});
+
+test('with nothing to go back to (a reloaded page), saving goes to the start', async () => {
+  await openHome(await createSeededDb(), '/routine/new');
+  await fireEvent.changeText(await screen.findByLabelText('Nome da rotina'), 'Push');
+  await press('Guardar');
+  expect(await screen.findByRole('button', { name: 'Editar Push' })).toBeTruthy();
 });
 
 test('saving without a name asks for one', async () => {

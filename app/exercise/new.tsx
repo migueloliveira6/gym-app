@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,6 +5,7 @@ import { useDb } from '@/db/DbContext';
 import { createExercise } from '@/db/repos/exercises';
 import type { RankedKey } from '@/domain/standards';
 import { ChipPicker, TextButton } from '@/ui/controls';
+import { goBack } from '@/ui/goBack';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
 import { EQUIPMENT_OPTIONS, MUSCLE_OPTIONS, RANKED_LABELS } from '@/ui/labels';
 import { NameInput } from '@/ui/NameInput';
@@ -42,7 +42,7 @@ export default function NewExerciseScreen() {
         equipment: equipment ?? undefined,
         rankedKey: (rankedKey as RankedKey | null) ?? undefined,
       });
-      router.back();
+      goBack('/exercises');
     } catch (e) {
       setError(ERRORS[(e as Error).message] ?? 'Não foi possível guardar o exercício.');
       saving.current = false;

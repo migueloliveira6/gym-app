@@ -26,8 +26,8 @@ export function SetList({
   const list = useRef<ScrollViewInstance>(null);
   const selected = exercise.sets.findIndex((s) => s.id === selectedId);
   useEffect(() => {
-    if (selected > 0) list.current?.scrollTo({ y: (selected - 1) * touchTarget, animated: false });
-  }, [selected]);
+    list.current?.scrollTo({ y: Math.max(0, selected - 1) * touchTarget, animated: false });
+  }, [exercise.id, selected]);
 
   return (
     <ScrollView ref={list} style={styles.list}>

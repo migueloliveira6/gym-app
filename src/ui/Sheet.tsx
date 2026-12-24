@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, maxWidth } from './theme';
@@ -11,13 +11,13 @@ export function Sheet({ visible, onClose, children, footer }: { visible: boolean
   const reduceMotion = useReduceMotion();
   return (
     <Modal visible={visible} transparent statusBarTranslucent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose}>
-      <View style={styles.screen}>
+      <KeyboardAvoidingView style={styles.screen} behavior="padding">
         <Pressable accessibilityRole="button" accessibilityLabel="Fechar o menu" onPress={onClose} style={styles.outside} />
         <View style={[styles.sheet, { marginBottom: bottom + 8 }]}>
           <ScrollView bounces={false}>{children}</ScrollView>
           {footer}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -9,6 +8,7 @@ import { currentExercise } from '@/domain/workoutFlow';
 import { useActiveWorkout, useActiveWorkoutStore } from '@/state/useActiveWorkout';
 import { Button, IconButton } from '@/ui/controls';
 import { ExercisePicker } from '@/ui/ExercisePicker';
+import { goBack } from '@/ui/goBack';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
 import { count } from '@/ui/labels';
 import { Menu, type MenuItem } from '@/ui/Menu';
@@ -43,7 +43,7 @@ export default function AllExercisesScreen() {
   const all = exercises.flatMap((e) => e.sets);
   const shown = exercises.find((e) => e.id === chosen?.exerciseId) ?? currentExercise(exercises);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace({ pathname: '/workout/[id]', params: { id } }));
+  const back = () => goBack({ pathname: '/workout/[id]', params: { id } });
 
   function menu(exercise: ActiveExercise | undefined): MenuItem[] {
     if (!exercise) return [];

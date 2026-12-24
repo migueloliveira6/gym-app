@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { FlatList, KeyboardAvoidingView, ScrollView, StyleSheet, View, type FlatListProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from './controls';
 import { useDockSpace } from './Dock';
+import { goBack } from './goBack';
 import { ResumePill } from './ResumePill';
 import { Text } from './Text';
 import { colors, gutter, maxWidth, touchTarget } from './theme';
@@ -20,7 +20,7 @@ export function TopBar({
   note,
   back = false,
   backLabel = 'Voltar',
-  onBack = () => (router.canGoBack() ? router.back() : router.replace('/')),
+  onBack = () => goBack(),
   actions,
 }: {
   title: string;

@@ -12,6 +12,7 @@ import { setTitle } from '@/domain/workoutFlow';
 import { showAlert } from '@/ui/alert';
 import { IconButton, TextButton } from '@/ui/controls';
 import { fontFamily } from '@/ui/fonts';
+import { goBack } from '@/ui/goBack';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
 import { Icon } from '@/ui/Icon';
 import { Menu } from '@/ui/Menu';
@@ -54,7 +55,7 @@ export default function WorkoutDetailScreen() {
         style: 'destructive',
         onPress: async () => {
           await deleteWorkout(db, id);
-          router.back();
+          goBack('/history');
         },
       },
     ]);

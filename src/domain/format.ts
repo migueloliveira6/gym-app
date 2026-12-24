@@ -5,7 +5,9 @@ export function formatKg(kg: number): string {
 
 /** A volume in kg, with the thousands apart: 6820 -> "6 820" (non-breaking spaces). */
 export function formatVolume(kg: number): string {
-  return formatKg(kg).replace(/\B(?=(\d{3})+(?!\d))(?<!,\d*)/g, '\u00a0');
+  const [whole, decimals] = formatKg(kg).split(',');
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+  return decimals ? `${grouped},${decimals}` : grouped;
 }
 
 /** Seconds as m:ss, or h:mm:ss from one hour up. Partial seconds round down; negatives show 0:00. */
