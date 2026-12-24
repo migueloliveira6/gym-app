@@ -6,7 +6,8 @@ import { Dock, DockItem } from '@/ui/Dock';
 export default function TabsLayout() {
   return (
     <Tabs>
-      <TabSlot />
+      {/* By default it grows with its content, and then nothing inside scrolls. */}
+      <TabSlot style={{ flexShrink: 1, flexBasis: 0 }} />
       <TabList asChild>
         <Dock>
           <TabTrigger name="index" href="/" asChild>
