@@ -4,7 +4,7 @@ import { Alert, type AlertButton } from 'react-native';
 
 import type { Db } from '@/db/Db';
 import { DbProvider } from '@/db/DbContext';
-import { latestBodyweight, setBodyweight } from '@/db/repos/bodyweight';
+import { latestBodyweight, listBodyweight, setBodyweight } from '@/db/repos/bodyweight';
 import { getSetting, setSetting } from '@/db/repos/settings';
 import { addExercise, addSet, completeSet, startWorkout } from '@/db/repos/workouts';
 import { DEFAULT_REST_SECONDS, getDefaultRestSeconds } from '@/services/restTimer';
@@ -73,17 +73,31 @@ describe('settings screen', () => {
     const db = await createSeededDb();
     await render(db, '/settings');
     await fireEvent.changeText(await screen.findByLabelText('Peso corporal (kg)'), '80,5');
-    await press('Registar peso');
+    await press('Registar hoje');
 
     await waitFor(async () => expect(await latestBodyweight(db)).toBe(80.5));
     expect(await screen.findByText('80,5 kg')).toBeTruthy();
+  });
+
+  test('the bodyweight field starts empty and shows the last weight as a hint', async () => {
+    const db = await createSeededDb();
+    await setBodyweight(db, '2026-06-01', 78.4);
+    await render(db, '/settings');
+    expect(await screen.findByText('78,4 kg')).toBeTruthy(); // the last entries
+    const field = screen.getByLabelText('Peso corporal (kg)');
+    expect(field.props).toMatchObject({ value: '', placeholder: '78,4' });
+
+    // "Registar" with nothing written must not log the hint as today's weight.
+    await press('Registar hoje');
+    expect(await screen.findByText('O peso corporal tem de estar entre 20 e 400 kg.')).toBeTruthy();
+    expect(await listBodyweight(db, 10)).toHaveLength(1);
   });
 
   test('refuses an impossible bodyweight with a message', async () => {
     const db = await createSeededDb();
     await render(db, '/settings');
     await fireEvent.changeText(await screen.findByLabelText('Peso corporal (kg)'), '500');
-    await press('Registar peso');
+    await press('Registar hoje');
 
     expect(await screen.findByText('O peso corporal tem de estar entre 20 e 400 kg.')).toBeTruthy();
     expect(await latestBodyweight(db)).toBeNull();

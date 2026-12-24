@@ -1,16 +1,17 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import { createExercise } from '@/db/repos/exercises';
 import type { RankedKey } from '@/domain/standards';
-import { Button, ChipPicker } from '@/ui/controls';
-import { EQUIPMENT_LABELS, MUSCLE_LABELS, RANKED_LABELS, sortedOptions } from '@/ui/labels';
-import { colors, spacing, touchTarget } from '@/ui/theme';
+import { ChipPicker, TextButton } from '@/ui/controls';
+import { HalvesScroll, TopBar } from '@/ui/Halves';
+import { EQUIPMENT_OPTIONS, MUSCLE_OPTIONS, RANKED_LABELS } from '@/ui/labels';
+import { NameInput } from '@/ui/NameInput';
+import { Text } from '@/ui/Text';
+import { colors } from '@/ui/theme';
 
-const MUSCLE_OPTIONS = sortedOptions(MUSCLE_LABELS);
-const EQUIPMENT_OPTIONS = sortedOptions(EQUIPMENT_LABELS);
 const RANKED_OPTIONS = Object.entries(RANKED_LABELS) as [RankedKey, string][];
 
 const ERRORS: Record<string, string> = {
@@ -25,14 +26,15 @@ export default function NewExerciseScreen() {
   const [equipment, setEquipment] = useState<string | null>(null);
   const [rankedKey, setRankedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const saving = useRef(false);
 
   async function save() {
+    if (saving.current) return;
     if (!muscle) {
       setError('Escolhe o músculo principal.');
       return;
     }
-    setSaving(true);
+    saving.current = true;
     try {
       await createExercise(db, {
         name,
@@ -43,56 +45,75 @@ export default function NewExerciseScreen() {
       router.back();
     } catch (e) {
       setError(ERRORS[(e as Error).message] ?? 'Não foi possível guardar o exercício.');
-      setSaving(false);
+      saving.current = false;
     }
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.label}>Nome</Text>
-      <TextInput
-        accessibilityLabel="Nome"
-        value={name}
-        onChangeText={(text) => {
-          setName(text);
-          setError(null);
-        }}
-        placeholder="Ex.: Hip thrust na máquina"
-        placeholderTextColor={colors.textMuted}
-        style={styles.input}
-        autoFocus
-      />
+    <HalvesScroll
+      bar={
+        <TopBar
+          back
+          title="Novo exercício"
+          actions={
+            <View style={styles.save}>
+              <TextButton label="Guardar" color={colors.ink} onPress={save} />
+            </View>
+          }
+        />
+      }
+      top={
+        <>
+          <NameInput
+            accessibilityLabel="Nome"
+            value={name}
+            onChangeText={(text) => {
+              setName(text);
+              setError(null);
+            }}
+            placeholder="Nome"
+            autoFocus
+          />
+          <Text color={error ? colors.dangerOnSage : colors.sageMuted} weight={error ? 700 : 500} style={styles.message} accessibilityLiveRegion="polite">
+            {error ?? 'Por exemplo, hip thrust na máquina'}
+          </Text>
+        </>
+      }
+    >
+      <Section title="Músculo principal" first>
+        <ChipPicker options={MUSCLE_OPTIONS} value={muscle} onChange={(m) => (setMuscle(m), setError(null))} wrap required />
+      </Section>
+      <Section title="Equipamento" optional>
+        <ChipPicker options={EQUIPMENT_OPTIONS} value={equipment} onChange={setEquipment} wrap />
+      </Section>
+      <Section title="Conta para o rank de" optional>
+        <ChipPicker options={RANKED_OPTIONS} value={rankedKey} onChange={setRankedKey} wrap />
+      </Section>
+    </HalvesScroll>
+  );
+}
 
-      <Text style={styles.label}>Músculo principal</Text>
-      <ChipPicker options={MUSCLE_OPTIONS} value={muscle} onChange={(m) => (setMuscle(m), setError(null))} wrap required />
-
-      <Text style={styles.label}>Equipamento (opcional)</Text>
-      <ChipPicker options={EQUIPMENT_OPTIONS} value={equipment} onChange={setEquipment} wrap />
-
-      <Text style={styles.label}>Conta para o rank de (opcional)</Text>
-      <ChipPicker options={RANKED_OPTIONS} value={rankedKey} onChange={setRankedKey} wrap />
-
-      {error && (
-        <Text style={styles.error} accessibilityRole="alert">
-          {error}
+function Section({ title, optional, first, children }: { title: string; optional?: boolean; first?: boolean; children: ReactNode }) {
+  return (
+    <View style={!first && styles.section}>
+      <View style={styles.sectionTitle}>
+        <Text size={17} weight={700}>
+          {title}
         </Text>
-      )}
-      <Button label="Guardar" onPress={save} disabled={saving} />
-    </ScrollView>
+        {optional && (
+          <Text size={14} color={colors.textMuted}>
+            opcional
+          </Text>
+        )}
+      </View>
+      {children}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
-  label: { color: colors.textMuted, fontSize: 14, marginTop: spacing.sm },
-  input: {
-    minHeight: touchTarget,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    borderRadius: 12,
-    paddingHorizontal: spacing.md,
-    fontSize: 16,
-  },
-  error: { color: colors.danger, fontSize: 15, marginTop: spacing.sm },
+  save: { marginRight: 6 },
+  message: { marginTop: 8 },
+  section: { marginTop: 18 },
+  sectionTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 4 },
 });
