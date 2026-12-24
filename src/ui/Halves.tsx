@@ -17,12 +17,15 @@ export function Column({ children, style }: { children?: ReactNode; style?: Styl
 /** The line at the top of every screen: where you are, and what you can do with all of it. */
 export function TopBar({
   title,
+  note,
   back = false,
   backLabel = 'Voltar',
   onBack = () => (router.canGoBack() ? router.back() : router.replace('/')),
   actions,
 }: {
-  title: ReactNode;
+  title: string;
+  /** Right after the title, e.g. the workout's time. */
+  note?: ReactNode;
   back?: boolean;
   backLabel?: string;
   onBack?: () => void;
@@ -38,6 +41,7 @@ export function TopBar({
       <Text size={17} weight={700} color={colors.ink} numberOfLines={1} accessibilityRole="header" style={styles.barTitle}>
         {title}
       </Text>
+      {note}
       <View style={styles.actions}>{actions}</View>
     </View>
   );
@@ -60,7 +64,7 @@ export function Halves({ bar, top, children }: { bar: ReactNode; top: ReactNode;
     <KeyboardAvoidingView style={[styles.screen, styles.sage]} behavior="padding">
       <Head>{bar}</Head>
       <Column style={styles.fill}>{top}</Column>
-      <View style={[styles.sheet, { paddingBottom: bottom }]}>
+      <View style={[styles.sheet, { paddingBottom: bottom + 8 }]}>
         <Column>{children}</Column>
       </View>
     </KeyboardAvoidingView>
@@ -147,8 +151,8 @@ const styles = StyleSheet.create({
   top: { paddingBottom: 24 },
   sheet: { backgroundColor: colors.ink, borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, paddingTop: 20 },
   cap: { height: RADIUS, backgroundColor: colors.ink, borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS },
-  bar: { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center' },
-  back: { marginLeft: -14 },
-  barTitle: { flex: 1 },
-  actions: { flexDirection: 'row', alignItems: 'center', marginRight: -12 },
+  bar: { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  back: { marginLeft: -14, marginRight: -6 },
+  barTitle: { flexShrink: 1 },
+  actions: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', marginRight: -12 },
 });

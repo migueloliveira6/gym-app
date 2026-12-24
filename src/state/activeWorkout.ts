@@ -8,6 +8,9 @@ import * as rest from '@/services/restTimer';
 
 type Previous = { weightKg: number; reps: number }[];
 
+/** An exercise block of the workout, and maybe one of its sets. */
+export type Chosen = { exerciseId: string; setId?: string };
+
 export type ActiveWorkoutState = {
   /** The active workout as last read from the database; null when there is none. */
   workout: ActiveWorkout | null;
@@ -19,12 +22,16 @@ export type ActiveWorkoutState = {
   lastRankUps: RankUp[];
   /** When the rest in progress ends (ms since epoch); null when not resting. */
   restEndsAt: number | null;
+  /** What the person went to look at; null follows the workout. Only for the screen, not saved. */
+  chosen: Chosen | null;
+  choose(chosen: Chosen | null): void;
   load(): Promise<void>;
   start(input: { routineId?: string; name?: string }): Promise<string>;
+  /** Adds the exercise with an empty first set, and goes to it. */
   addExercise(exerciseId: string): Promise<void>;
   addSet(workoutExerciseId: string, init?: { weightKg?: number; reps?: number; isWarmup?: boolean }): Promise<void>;
   updateSet(setId: string, patch: { weightKg?: number; reps?: number; isWarmup?: boolean }): Promise<void>;
-  /** Marks the set done and starts the rest of its exercise (routine's, else the default). */
+  /** Marks the set done, starts the rest of its exercise (routine's, else the default) and follows the workout again. */
   completeSet(setId: string): Promise<void>;
   uncompleteSet(setId: string): Promise<void>;
   removeSet(setId: string): Promise<void>;
@@ -83,6 +90,9 @@ export function createActiveWorkoutStore(
       lastSummary: null,
       lastRankUps: [],
       restEndsAt: null,
+      chosen: null,
+
+      choose: (chosen) => set({ chosen }),
 
       async load() {
         const restEndsAt = await rest.restoreRest(db, Date.parse(now()));
@@ -91,11 +101,17 @@ export function createActiveWorkoutStore(
 
       async start(input) {
         const id = await repo.startWorkout(db, { ...input, now: now() });
-        await refresh(true);
+        await refresh(true, { chosen: null });
         return id;
       },
 
-      addExercise: (exerciseId) => change((w) => repo.addExercise(db, w.id, exerciseId)),
+      async addExercise(exerciseId) {
+        const workout = get().workout;
+        if (!workout) throw new Error('no_active_workout');
+        const id = await repo.addExercise(db, workout.id, exerciseId);
+        await repo.addSet(db, id, { weightKg: 0, reps: 0 });
+        await refresh(false, { chosen: { exerciseId: id } });
+      },
       addSet: (workoutExerciseId, init) => change(() => repo.addSet(db, workoutExerciseId, init)),
       updateSet: (setId, patch) => change(() => repo.updateSet(db, setId, patch)),
       async completeSet(setId) {
@@ -106,7 +122,7 @@ export function createActiveWorkoutStore(
         let restEndsAt: number | null = null;
         if (seconds > 0) restEndsAt = await rest.startRest(db, seconds, Date.parse(at));
         else await rest.cancelRest(db);
-        await refresh(false, { restEndsAt });
+        await refresh(false, { restEndsAt, chosen: null });
       },
       uncompleteSet: (setId) => change(() => repo.uncompleteSet(db, setId)),
       removeSet: (setId) => change(() => repo.removeSet(db, setId)),
@@ -131,7 +147,7 @@ export function createActiveWorkoutStore(
         const ups = summary
           ? rankUps(await computeRanks(db, { excludeWorkoutId: workout.id }), await computeRanks(db))
           : [];
-        set({ workout: null, previous: {}, lastSummary: summary, lastRankUps: ups, restEndsAt: null });
+        set({ workout: null, previous: {}, lastSummary: summary, lastRankUps: ups, restEndsAt: null, chosen: null });
         return summary;
       },
 
@@ -140,7 +156,7 @@ export function createActiveWorkoutStore(
         if (!workout) return;
         await repo.discardWorkout(db, workout.id);
         await rest.cancelRest(db);
-        set({ workout: null, previous: {}, restEndsAt: null });
+        set({ workout: null, previous: {}, restEndsAt: null, chosen: null });
       },
 
       async adjustRest(seconds) {

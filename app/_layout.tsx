@@ -64,7 +64,6 @@ export default function RootLayout() {
           <Stack.Screen name="history/[id]" options={{ headerShown: true, title: 'Treino' }} />
           <Stack.Screen name="settings" options={{ headerShown: true, title: 'Definições' }} />
           <Stack.Screen name="routine/[id]" options={{ headerShown: true, title: 'Rotina' }} />
-          <Stack.Screen name="workout/[id]" options={{ headerShown: true, title: 'Treino' }} />
           <Stack.Screen name="summary" options={{ gestureEnabled: false }} />
         </Stack>
       </ThemeProvider>

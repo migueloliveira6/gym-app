@@ -61,8 +61,9 @@ test('every change is in the database before the store shows it', async () => {
   await store.getState().start({});
   await store.getState().addExercise(BENCH);
   const weId = store.getState().workout!.exercises[0].id;
-  await store.getState().addSet(weId, { weightKg: 60, reps: 5 });
+  await store.getState().addSet(weId);
   const setId = store.getState().workout!.exercises[0].sets[0].id;
+  await store.getState().updateSet(setId, { weightKg: 60, reps: 5 });
   await store.getState().completeSet(setId);
   await store.getState().uncompleteSet(setId);
   await store.getState().removeSet(setId);
@@ -76,9 +77,9 @@ test('loads the previous session of each exercise for the "Anterior" column', as
   const first = createActiveWorkoutStore(db, clock);
   await first.getState().start({});
   await first.getState().addExercise(BENCH);
-  const weId = first.getState().workout!.exercises[0].id;
-  await first.getState().addSet(weId, { weightKg: 80, reps: 8 });
-  await first.getState().completeSet(first.getState().workout!.exercises[0].sets[0].id);
+  const setId = first.getState().workout!.exercises[0].sets[0].id;
+  await first.getState().updateSet(setId, { weightKg: 80, reps: 8 });
+  await first.getState().completeSet(setId);
   await first.getState().finish();
 
   const store = createActiveWorkoutStore(db, clock);
@@ -93,8 +94,9 @@ test('finish clears the workout and keeps the summary', async () => {
   const store = createActiveWorkoutStore(db, clock);
   await store.getState().start({});
   await store.getState().addExercise(BENCH);
-  await store.getState().addSet(store.getState().workout!.exercises[0].id, { weightKg: 60, reps: 5 });
-  await store.getState().completeSet(store.getState().workout!.exercises[0].sets[0].id);
+  const setId = store.getState().workout!.exercises[0].sets[0].id;
+  await store.getState().updateSet(setId, { weightKg: 60, reps: 5 });
+  await store.getState().completeSet(setId);
   const summary = await store.getState().finish();
   expect(summary?.volumeKg).toBe(300);
   expect(store.getState().workout).toBeNull();
@@ -113,7 +115,6 @@ test('a failed change leaves the store as it was', async () => {
   const store = createActiveWorkoutStore(db, clock);
   await store.getState().start({});
   await store.getState().addExercise(BENCH);
-  await store.getState().addSet(store.getState().workout!.exercises[0].id, { weightKg: 60, reps: 5 });
   const before = store.getState().workout;
   await expect(store.getState().updateSet(before!.exercises[0].sets[0].id, { weightKg: 5000 })).rejects.toThrow('invalid_set');
   expect(store.getState().workout).toBe(before);
@@ -150,7 +151,6 @@ describe('rest timer', () => {
     const store = createActiveWorkoutStore(db, clock);
     await store.getState().start({});
     await store.getState().addExercise(BENCH);
-    await store.getState().addSet(store.getState().workout!.exercises[0].id, { weightKg: 60, reps: 5 });
     const set = await completeFirstSet(store, 0);
     expect(store.getState().restEndsAt).toBe(Date.parse(set.completedAt!) + 90_000);
   });
@@ -214,5 +214,40 @@ describe('rest timer', () => {
     expect(store.getState().restEndsAt).toBeNull();
     expect(fake.scheduled).toHaveLength(0);
     expect(await savedEndsAt()).toBeNull();
+  });
+});
+
+describe('what is on screen', () => {
+  async function started() {
+    const store = createActiveWorkoutStore(db, clock);
+    await store.getState().start({ routineId: await routineWithTwoExercises() });
+    return store;
+  }
+
+  test('adding an exercise gives it an empty first set and goes to it', async () => {
+    const store = await started();
+    await store.getState().addExercise(SQUAT);
+    const squat = store.getState().workout!.exercises[2];
+    expect(squat.sets.map((s) => [s.weightKg, s.reps, s.completedAt])).toEqual([[0, 0, null]]);
+    expect(store.getState().chosen).toEqual({ exerciseId: squat.id });
+    expect((await getActiveWorkout(db))!.exercises[2].sets).toHaveLength(1);
+  });
+
+  test('✓ goes back to following the workout', async () => {
+    const store = await started();
+    const [bench, flyes] = store.getState().workout!.exercises;
+    store.getState().choose({ exerciseId: flyes.id });
+    await store.getState().updateSet(bench.sets[1].id, { weightKg: 80, reps: 8 });
+    expect(store.getState().chosen).toEqual({ exerciseId: flyes.id });
+    await store.getState().completeSet(bench.sets[1].id);
+    expect(store.getState().chosen).toBeNull();
+  });
+
+  test('a new workout starts with nothing chosen', async () => {
+    const store = await started();
+    store.getState().choose({ exerciseId: store.getState().workout!.exercises[1].id });
+    await store.getState().discard();
+    await store.getState().start({});
+    expect(store.getState().chosen).toBeNull();
   });
 });
