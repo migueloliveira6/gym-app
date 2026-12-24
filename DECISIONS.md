@@ -251,6 +251,11 @@ O desenho aprovado está em `docs/superpowers/specs/2026-12-24-duas-metades-desi
 - **Ações raras no ⋯:** arquivar exercício, editar ou apagar um treino, apagar rotina, mover ou remover exercícios.
 - **Editor de rotina:** os exercícios abrem um de cada vez. Ao entrar estão todos fechados; um acabado de juntar fica aberto.
 - **Web:** `viewport-fit=cover` leva a cor até às margens do ecrã, e `interactive-widget=resizes-content` faz a página encolher com o teclado do Android. O `hitSlop` não funciona na web, por isso os botões pequenos estão dentro de uma área de toque de 48.
+- **Encontrado na revisão final e corrigido:**
+  - Uma expressão regular com *lookbehind* impedia a app inteira de abrir no Safari anterior ao 16.4. Um teste procura-as em todo o código.
+  - A folha da nota ficava atrás do teclado no Android (`Sheet` com `KeyboardAvoidingView`; por confirmar num telemóvel).
+  - Um segundo toque em "Guardar" a meio da gravação criava a rotina duas vezes.
+  - Depois de recarregar a página não há ecrã anterior: `goBack` (`src/ui/goBack.ts`) leva então ao início ou à lista certa.
 
 ## Ideias
 
@@ -258,6 +263,7 @@ O desenho aprovado está em `docs/superpowers/specs/2026-12-24-duas-metades-desi
 
 - Mostrar "Anterior" também nos exercícios de peso corporal (séries com 0 kg).
 - Alarmes exatos para a notificação de descanso (`delivery: 'alarmClock'` e a permissão `USE_EXACT_ALARM`, numa development build), se a entrega por defeito chegar atrasada.
+- Mostrar no treino as reps escritas na rotina quando ainda não há "última vez" (hoje a rotina guarda-as, mas o treino nunca as usou).
 - Ícone da app, ícone adaptativo e imagem de arranque com as cores novas (`scripts/make-icons.js`). Ficou fora do âmbito do redesenho.
 - Avisar antes de sair do editor de rotina com alterações por guardar (hoje perdem-se, como sempre foi).
 - No Safari do iPhone, o teclado tapa os campos no fundo do ecrã em vez de empurrar a página: usar o `visualViewport`. Não dá para testar aqui.
