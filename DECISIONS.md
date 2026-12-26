@@ -179,7 +179,7 @@ Escolhas tomadas durante a implementação do `PLAN.md` que o plano não fixava,
 - **No editor de rotina,** a janela "Adicionar exercício" tem agora os mesmos filtros da aba Exercícios: uma fila de músculos e outra de equipamento.
   - Os filtros ficam escolhidos entre um exercício adicionado e o seguinte, o que dá jeito para montar uma rotina de um só músculo. A pesquisa escrita limpa-se, como já acontecia.
   - Quando nada corresponde aos filtros, aparece "Nenhum exercício encontrado.".
-- **No treino ativo,** a escolha de exercícios continua sem filtros, porque o pedido foi só para as rotinas. Ligá-los lá é só passar `filters` ao `ExercisePicker`.
+- **No treino ativo,** a escolha de exercícios ficou sem filtros, porque o pedido foi só para as rotinas. (Mudou a 26-12-2026: agora também os tem.)
 - As listas de opções dos filtros (`MUSCLE_OPTIONS`, `EQUIPMENT_OPTIONS`) passaram para `src/ui/labels.ts`, partilhadas pelos dois ecrãs.
 
 ## Correção: `expo-sqlite` na web
@@ -258,6 +258,33 @@ O desenho aprovado está em `docs/superpowers/specs/2026-12-24-duas-metades-desi
   - Um segundo toque em "Guardar" a meio da gravação criava a rotina duas vezes.
   - Depois de recarregar a página não há ecrã anterior: `goBack` (`src/ui/goBack.ts`) leva então ao início ou à lista certa.
 
+## Melhorias depois do primeiro treino a sério (26-12-2026)
+
+O plano está em `docs/superpowers/plans/2026-12-26-melhorias-do-teste.md`. Não há migrações nem dependências novas.
+
+- **Filtros em todo o lado.** O `ExercisePicker` tem sempre os filtros, também no treino. Substitui a decisão anterior de os deixar só nas rotinas.
+- **"Já fizeste" primeiro.** Na aba Exercícios e ao adicionar um exercício, os já feitos em treinos terminados vêm no topo, do mais recente para o mais antigo, com a série mais pesada da última vez. Contam também os de peso corporal; os aquecimentos não.
+- **Três divisões por nível** (I, II, III), escolhidas por ti. São 14 degraus: "Sem rank", 4 níveis × 3 e Diamante, sem divisões. As divisões partem em três partes iguais o caminho entre dois limiares do `standards.ts`, que não mudaram: quem era Prata continua Prata. Em `rankUps`, `from` e `to` passaram a ser degraus.
+- **Rank em todos os exercícios com peso.**
+  - Cada um usa a tabela do levantamento principal mais parecido, multiplicada por um fator (`src/domain/exerciseStandards.ts`). O fator é próprio (`OWN_FACTORS`) ou geral, por músculo e equipamento.
+  - **Os fatores são aproximações minhas**, afinadas com tabelas públicas de força; afinam-se nesse ficheiro. Nas máquinas dependem da máquina.
+  - Com halteres e kettlebells conta o peso de um só. Os exercícios personalizados usam a tabela dos compostos, a mais exigente.
+  - Não têm rank: peso corporal, bandas, cardio, alongamentos e os que não se medem em kg × reps (`NOT_RANKED`).
+  - O rank geral continua a ser a média dos cinco principais. "Outros exercícios" não mostra os arquivados.
+  - `assets/exercises.json` ganhou `secondaryMuscles`, `mechanic` e `category`, copiados da mesma fonte. São lidos em `src/domain/exerciseInfo.ts` e não vão para a base de dados.
+- **Fim do treino:** mostra o rank geral e o de cada exercício feito, com "Subiu de …" ou "Primeiro rank". Os que não têm rank dizem porquê. O ecrã faz as contas quando fica à frente (`workoutRanks`), por isso registar o peso corporal nas definições e voltar mostra logo os ranks. O `lastRankUps` do store deixou de existir. "Voltar ao início" está sempre à vista.
+- **Como se faz:**
+  - Fotografias do início e do fim em 873 dos 897 exercícios, escolhidas por ti. Vêm da mesma base (`yuhonas/free-exercise-db`, que se declara de domínio público). As figuras da imagem que enviaste são de uma coleção paga e não foram copiadas.
+  - Cada ficheiro tem as duas fotografias lado a lado (960 × 320, WebP), 16 MB no total. Foram só reduzidas e recortadas por `scripts/fetch-exercise-photos.js`, que usa o `sharp` instalado à parte.
+  - O mapa dos músculos usa os desenhos do `react-native-body-highlighter` (MIT, com a licença em `src/ui/bodyShapes.ts`). Foram copiados só os desenhos, para não juntar uma dependência. O principal fica a vermelho e os que ajudam num vermelho mais escuro.
+  - Vê-se na página do exercício e, no treino, em ⋯ → "Como se faz", sem sair do treino. As listas têm uma miniatura.
+- **Fotografias sem internet na web:** ficam fora da instalação (3 MB). Depois de a app estar guardada, o service worker vai buscá-las quatro de cada vez para uma cache própria (`treino-photos`), que as versões novas mantêm. O que falhar tenta-se na vez seguinte.
+- **Barra de baixo:** a 360 px, no separador Exercícios, o ícone dos Ranks saía da barra. Os outros separadores dividem agora o espaço que sobra.
+- **O que foi verificado:**
+  - No browser integrado, a 360 × 640 e 390 × 844: treino vazio, filtros, "Como se faz", fim do treino, ranks, página de um exercício (com e sem fotografias) e listas.
+  - Num Chrome à parte, com o build de produção: as 873 fotografias ficaram guardadas e, com o servidor desligado, a app e as fotografias abriram.
+- **O que não foi verificado:** num telemóvel a sério, e a app Android a correr (só o bundle compila).
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
@@ -267,3 +294,5 @@ O desenho aprovado está em `docs/superpowers/specs/2026-12-24-duas-metades-desi
 - Ícone da app, ícone adaptativo e imagem de arranque com as cores novas (`scripts/make-icons.js`). Ficou fora do âmbito do redesenho.
 - Avisar antes de sair do editor de rotina com alterações por guardar (hoje perdem-se, como sempre foi).
 - No Safari do iPhone, o teclado tapa os campos no fundo do ecrã em vez de empurrar a página: usar o `visualViewport`. Não dá para testar aqui.
+- Dar rank às elevações e fundos com peso extra, somando o peso corporal.
+- Instruções escritas de cada exercício. A fonte só as tem em inglês.
