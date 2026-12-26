@@ -50,7 +50,7 @@ export function DockItem({ label, icon, isFocused, ...props }: Omit<TabTriggerSl
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: !!isFocused }}
-      style={[styles.item, isFocused && styles.itemSelected]}
+      style={[styles.item, isFocused ? styles.itemSelected : styles.itemOther]}
     >
       <Icon name={icon} color={color} />
       {isFocused && (
@@ -78,6 +78,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   hidden: { display: 'none' },
-  item: { height: 48, minWidth: 64, borderRadius: 24, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  item: { height: 48, minWidth: 48, borderRadius: 24, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  itemOther: { flex: 1 }, // share what the current one leaves: at 360 dp that is less than 64 each
   itemSelected: { paddingHorizontal: 18, backgroundColor: colors.sage },
 });
