@@ -1,10 +1,10 @@
 import { toLisbonDate } from '@/domain/dates';
 import { estimateE1rm } from '@/domain/e1rm';
-import type { RankedKey } from '@/domain/standards';
 import type { PerformedSet } from '@/domain/types';
 import { isValidSet, totalVolume } from '@/domain/volume';
 
 import type { Db } from '../Db';
+import { listExercises, type Exercise } from './exercises';
 
 /**
  * Finished workouts and the history of each exercise. PRs and ranks are never stored: they are
@@ -207,26 +207,27 @@ async function exerciseSetRows(db: Db, exerciseId: string): Promise<ExerciseSetR
   );
 }
 
-/**
- * Sets of finished workouts, grouped by the ranked lift their exercise counts for (every exercise
- * linked to the key, archived ones included). Optionally leaves one workout out.
- */
-export async function setsByRankedKey(
-  db: Db,
-  opts: { excludeWorkoutId?: string } = {},
-): Promise<Partial<Record<RankedKey, PerformedSet[]>>> {
-  const rows = await db.all<SetRow & { ranked_key: RankedKey }>(
-    `SELECT s.*, e.ranked_key
-     FROM sets s
-     JOIN workout_exercises we ON we.id = s.workout_exercise_id
-     JOIN workouts w ON w.id = we.workout_id
-     JOIN exercises e ON e.id = we.exercise_id
-     WHERE e.ranked_key IS NOT NULL AND w.ended_at IS NOT NULL AND w.id <> ?`,
-    [opts.excludeWorkoutId ?? ''],
-  );
-  const byKey: Partial<Record<RankedKey, PerformedSet[]>> = {};
-  for (const r of rows) (byKey[r.ranked_key] ??= []).push(toPerformed(toHistorySet(r)));
-  return byKey;
+export type ExerciseSets = { exercise: Exercise; sets: PerformedSet[] };
+
+/** Every exercise of the finished workouts with its sets, archived ones included. Optionally leaves one workout out. */
+export async function setsByExercise(db: Db, opts: { excludeWorkoutId?: string } = {}): Promise<ExerciseSets[]> {
+  const [exercises, rows] = await Promise.all([
+    listExercises(db, { includeArchived: true }),
+    db.all<SetRow & { exercise_id: string }>(
+      `SELECT s.*, we.exercise_id
+       FROM sets s
+       JOIN workout_exercises we ON we.id = s.workout_exercise_id
+       JOIN workouts w ON w.id = we.workout_id
+       WHERE w.ended_at IS NOT NULL AND w.id <> ?`,
+      [opts.excludeWorkoutId ?? ''],
+    ),
+  ]);
+  const byId = new Map<string, PerformedSet[]>();
+  for (const r of rows) {
+    if (!byId.has(r.exercise_id)) byId.set(r.exercise_id, []);
+    byId.get(r.exercise_id)!.push(toPerformed(toHistorySet(r)));
+  }
+  return exercises.filter((e) => byId.has(e.id)).map((exercise) => ({ exercise, sets: byId.get(exercise.id)! }));
 }
 
 /** The exercise's sets in finished workouts, in the order they were done (input to findRecords). */

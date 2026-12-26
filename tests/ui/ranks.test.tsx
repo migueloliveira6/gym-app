@@ -10,14 +10,16 @@ import { addExercise, addSet, completeSet, startWorkout } from '@/db/repos/worko
 import { DEFAULT_REST_SECONDS, getDefaultRestSeconds } from '@/services/restTimer';
 
 import RanksScreen from '../../app/(tabs)/ranks';
+import ExerciseDetailScreen from '../../app/exercise/[id]';
 import SettingsScreen from '../../app/settings';
 import SummaryScreen from '../../app/summary';
 import WorkoutScreen from '../../app/workout/[id]';
-import { BENCH, createSeededDb, logWorkout } from '../helpers/fixtures';
+import { BENCH, createSeededDb, FLYES, logWorkout, PULLUPS } from '../helpers/fixtures';
 
 const ROUTES = {
   '(tabs)/ranks': RanksScreen,
   settings: SettingsScreen,
+  'exercise/[id]': ExerciseDetailScreen,
   'workout/[id]': WorkoutScreen,
   summary: SummaryScreen,
 };
@@ -65,6 +67,21 @@ describe('ranks tab', () => {
     expect(screen.getByLabelText('Supino: Ouro I, Agachamento: Sem rank, Peso morto: Sem rank, Press militar: Sem rank, Remada com barra: Sem rank')).toBeTruthy(); // the pentagon
     expect(screen.getByText('Bronze I a partir de 60 kg')).toBeTruthy(); // 0.75 × 80
     expect(screen.getByText(/Tabela aproximada/)).toBeTruthy();
+    expect(screen.queryByText('Outros exercícios')).toBeNull(); // none done
+  });
+
+  test('lists the other exercises done with weight, and opens them', async () => {
+    const db = await createSeededDb();
+    await setBodyweight(db, '2026-06-01', 80);
+    await setSetting(db, 'sex', 'male');
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[FLYES, [[23, 1]]], [PULLUPS, [[0, 10]]]]);
+    await render(db, '/ranks');
+
+    expect(await screen.findByText('Outros exercícios')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Pullups/)).toBeNull();
+    expect(screen.queryByText(/Ainda não tens séries/)).toBeNull(); // there is something to see
+    await press('Dumbbell Flyes: Ouro II');
+    expect(await screen.findByLabelText('Rank: Ouro II')).toBeTruthy();
   });
 });
 

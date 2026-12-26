@@ -1,11 +1,11 @@
 import type { Db } from '@/db/Db';
 import { latestBodyweight, listBodyweight, setBodyweight } from '@/db/repos/bodyweight';
-import { createExercise } from '@/db/repos/exercises';
+import { archiveExercise, createExercise, getExercise } from '@/db/repos/exercises';
 import { getSetting, setSetting } from '@/db/repos/settings';
-import { computeRanks, rankUps, type RanksView } from '@/domain/rankView';
+import { computeRanks, exerciseRank, rankUps, type RanksView } from '@/domain/rankView';
 import { stepOf } from '@/domain/ranks';
 
-import { BENCH, createSeededDb, FLYES, logWorkout, SQUAT } from '../helpers/fixtures';
+import { BENCH, createSeededDb, FLYES, logWorkout, PULLUPS, SQUAT } from '../helpers/fixtures';
 
 let db: Db;
 beforeEach(async () => {
@@ -110,11 +110,40 @@ describe('computeRanks', () => {
     expect(lift(await computeRanks(db), 'squat')?.e1rm).toBe(140);
   });
 
-  test('exercises not linked to a rank do not count', async () => {
+  test('exercises not linked to one of the five lifts do not count for them', async () => {
     await ready();
     await logWorkout(db, '2026-06-01T10:00:00Z', [[FLYES, [[40, 10]]]]);
     const view = await computeRanks(db);
     expect(view.status === 'ok' && view.lifts.every((l) => l.e1rm === null)).toBe(true);
+    expect(view.status === 'ok' && view.overall.name).toBe('Sem rank');
+  });
+
+  test('the other exercises done with weight have their own rank, the highest first', async () => {
+    await ready();
+    const custom = await createExercise(db, { name: 'Press no cabo', muscleGroup: 'chest', equipment: 'cable' });
+    await logWorkout(db, '2026-06-01T10:00:00Z', [
+      [custom.id, [[30, 5]]],
+      [FLYES, [[20, 1]]],
+      [BENCH, [[100, 1]]],
+      [PULLUPS, [[0, 10]]],
+    ]);
+    const view = await computeRanks(db);
+    if (view.status !== 'ok') throw new Error(view.status);
+
+    expect(view.exercises.map((e) => e.key)).toEqual([FLYES, custom.id]); // the bench is one of the five, pull-ups have no weight
+    // a fifth of the bench: 0.25 of bodyweight is what 1.25 is on the bench
+    expect(view.exercises[0]).toMatchObject({ name: 'Dumbbell Flyes', e1rm: 20, score: 3, level: { name: 'Ouro I' } });
+    expect(view.exercises[0]).toMatchObject({ nextTargetKg: 22.7, nextLevelKg: 28 });
+    expect(view.overall.name).toBe('Ouro I'); // still only the bench
+  });
+
+  test('exercises only done over 12 reps, or archived, are not listed', async () => {
+    await ready();
+    const old = await createExercise(db, { name: 'Curl antigo', muscleGroup: 'biceps', equipment: 'barbell' });
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[FLYES, [[20, 15]]], [old.id, [[40, 5]]]]);
+    await archiveExercise(db, old.id);
+    const view = await computeRanks(db);
+    expect(view.status === 'ok' && view.exercises).toEqual([]);
   });
 
   test('changing sex changes the score', async () => {
@@ -142,6 +171,32 @@ describe('computeRanks', () => {
   });
 });
 
+describe('exerciseRank', () => {
+  const rankOf = async (id: string) => exerciseRank(db, (await getExercise(db, id))!);
+
+  test('before the first set it says where Bronze starts', async () => {
+    await ready();
+    expect(await rankOf(FLYES)).toMatchObject({
+      status: 'ok',
+      rank: { key: FLYES, e1rm: null, level: { name: 'Sem rank' }, nextTargetKg: 8, nextLevelKg: 8 },
+    });
+  });
+
+  test('an exercise linked to a lift shows the lift, with the best of all linked to it', async () => {
+    await ready();
+    const custom = await createExercise(db, { name: 'Supino no Smith', muscleGroup: 'chest', rankedKey: 'bench' });
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[100, 1]]], [custom.id, [[60, 1]]]]);
+    expect(await rankOf(custom.id)).toMatchObject({ status: 'ok', rank: { key: 'bench', name: 'Supino', e1rm: 100 } });
+  });
+
+  test('null when the exercise has no rank; what is missing when it cannot be computed', async () => {
+    expect(await rankOf(PULLUPS)).toBeNull();
+    expect(await rankOf(FLYES)).toEqual({ status: 'missing_bodyweight' });
+    await setBodyweight(db, '2026-06-01', 80);
+    expect(await rankOf(FLYES)).toEqual({ status: 'missing_sex' });
+  });
+});
+
 describe('rankUps', () => {
   test('returns only the steps that went up, overall first', async () => {
     await ready();
@@ -153,8 +208,8 @@ describe('rankUps', () => {
 
     // bench 0.75 → 1.25 (Prata I → Ouro I); squat best stays 100 (Prata I); overall score 2 → 2.5 (Prata I → Prata II)
     expect(rankUps(before, after)).toEqual([
-      { key: 'overall', from: 4, to: 5 },
-      { key: 'bench', from: 4, to: 7 },
+      { key: 'overall', name: 'Geral', from: 4, to: 5 },
+      { key: 'bench', name: 'Supino', from: 4, to: 7 },
     ]);
   });
 
@@ -162,13 +217,24 @@ describe('rankUps', () => {
     const view = (overall: number, bench: number): RanksView => ({
       status: 'ok',
       overall: stepOf(overall),
-      lifts: [{ key: 'bench', name: 'Supino', e1rm: 1, ratio: 1, score: bench, level: stepOf(bench), nextTargetKg: 1 }],
+      lifts: [{ key: 'bench', name: 'Supino', e1rm: 1, ratio: 1, score: bench, level: stepOf(bench), nextTargetKg: 1, nextLevelKg: 1 }],
+      exercises: [],
     });
     expect(rankUps(view(1, 1), view(2, 2))).toEqual([
-      { key: 'overall', from: 1, to: 4 },
-      { key: 'bench', from: 1, to: 4 },
+      { key: 'overall', name: 'Geral', from: 1, to: 4 },
+      { key: 'bench', name: 'Supino', from: 1, to: 4 },
     ]);
     expect(rankUps(view(2, 2), view(1, 1))).toEqual([]);
+  });
+
+  test('counts the other exercises too, but a first time is not a rank-up unless it gets one', async () => {
+    await ready();
+    const before = await computeRanks(db);
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[FLYES, [[20, 1]]]]);
+    const middle = await computeRanks(db);
+    expect(rankUps(before, middle)).toEqual([{ key: FLYES, name: 'Dumbbell Flyes', from: 0, to: 7 }]);
+    await logWorkout(db, '2026-06-08T10:00:00Z', [[FLYES, [[23, 1]]]]);
+    expect(rankUps(middle, await computeRanks(db))).toEqual([{ key: FLYES, name: 'Dumbbell Flyes', from: 7, to: 8 }]);
   });
 
   test('nothing to compare when either view is missing data', () => {

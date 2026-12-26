@@ -7,7 +7,6 @@ import { estimateE1rm } from '@/domain/e1rm';
 import { formatKg } from '@/domain/format';
 import type { RankUp } from '@/domain/rankView';
 import { scoreOfStep, STEP_NAMES, stepOf } from '@/domain/ranks';
-import { RANKED_NAMES } from '@/domain/standards';
 import { useActiveWorkout } from '@/state/useActiveWorkout';
 import { Button } from '@/ui/controls';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
@@ -15,8 +14,6 @@ import { count } from '@/ui/labels';
 import { Text } from '@/ui/Text';
 import { colors, levelColors } from '@/ui/theme';
 import { WorkoutStats } from '@/ui/WorkoutStats';
-
-const upName = (up: RankUp) => (up.key === 'overall' ? 'Geral' : RANKED_NAMES[up.key]);
 
 /** End-of-workout summary, shown right after finishing. The best news is the headline. */
 export default function SummaryScreen() {
@@ -52,7 +49,7 @@ export default function SummaryScreen() {
           {best && (
             <>
               <Text size={17} weight={600} color={colors.sageMuted}>
-                {best.key === 'overall' ? 'Subiste a' : `${upName(best)} subiu a`}
+                {best.key === 'overall' ? 'Subiste a' : `${best.name} subiu a`}
               </Text>
               <Headline size={60}>{STEP_NAMES[best.to]}</Headline>
             </>
@@ -111,9 +108,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function RankUpRow({ up }: { up: RankUp }) {
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${upName(up)}: de ${STEP_NAMES[up.from]} para ${STEP_NAMES[up.to]}`}>
+    <View style={styles.row} accessible accessibilityLabel={`${up.name}: de ${STEP_NAMES[up.from]} para ${STEP_NAMES[up.to]}`}>
       <Text weight={600} style={styles.rowText}>
-        {upName(up)}
+        {up.name}
       </Text>
       <Text color={colors.textMuted}>{`${STEP_NAMES[up.from]} →`}</Text>
       <Text size={20} weight={800} color={levelColors[stepOf(scoreOfStep(up.to)).level]}>

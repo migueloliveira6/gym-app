@@ -8,9 +8,8 @@ import { archiveExercise, getExercise } from '@/db/repos/exercises';
 import { bestE1rmBySession, exerciseHistory, exerciseSessions, type ExerciseSession } from '@/db/repos/history';
 import { formatLisbonDate, formatShortDay } from '@/domain/dates';
 import { formatKg } from '@/domain/format';
-import { computeRanks } from '@/domain/rankView';
+import { exerciseRank } from '@/domain/rankView';
 import { bestMarks } from '@/domain/records';
-import { RANKED_NAMES } from '@/domain/standards';
 import { showAlert } from '@/ui/alert';
 import { IconButton } from '@/ui/controls';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
@@ -18,31 +17,30 @@ import { Icon } from '@/ui/Icon';
 import { count, equipmentLabel, muscleLabel } from '@/ui/labels';
 import { LineChart } from '@/ui/LineChart';
 import { Menu } from '@/ui/Menu';
+import { RankCard } from '@/ui/Rank';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/theme';
 import { useFocusData } from '@/ui/useFocusData';
 
+/** Which weight counts, for the equipment that comes in pairs. */
+const ONE_OF_TWO: Record<string, string> = {
+  dumbbell: 'Com halteres, conta o peso de um só.',
+  kettlebells: 'Com kettlebells, conta o peso de uma só.',
+};
+
 async function loadExercise(db: Db, id: string) {
   const exercise = await getExercise(db, id);
   if (!exercise) return 'missing' as const;
-  const [sets, chart, sessions, ranks] = await Promise.all([
+  const [sets, chart, sessions, rank] = await Promise.all([
     exerciseHistory(db, id),
     bestE1rmBySession(db, id),
     exerciseSessions(db, id),
-    exercise.rankedKey ? computeRanks(db) : null,
+    exerciseRank(db, exercise),
   ]);
-  const lift = ranks?.status === 'ok' ? ranks.lifts.find((l) => l.key === exercise.rankedKey) : undefined;
-  return {
-    exercise,
-    marks: bestMarks(sets),
-    chart,
-    sessions,
-    /** "Supino: Ouro" for an exercise linked to a ranked lift, when ranks can be computed. */
-    rank: lift ? `${RANKED_NAMES[lift.key]}: ${lift.level.name}` : null,
-  };
+  return { exercise, marks: bestMarks(sets), chart, sessions, rank };
 }
 
-/** One exercise: e1RM over time, best marks with their dates, and past sessions. */
+/** One exercise: e1RM over time, its rank, best marks with their dates, and past sessions. */
 export default function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
@@ -68,7 +66,7 @@ export default function ExerciseDetailScreen() {
   const { exercise, marks, chart, sessions, rank } = data;
   const isArchived = archived || exercise.archived;
   const kind = [muscleLabel(exercise.muscleGroup), exercise.equipment && equipmentLabel(exercise.equipment)].filter(Boolean).join(', ');
-  const subtitle = [kind, rank, isArchived && 'Arquivado'].filter(Boolean).join('. ');
+  const subtitle = [kind, isArchived && 'Arquivado'].filter(Boolean).join('. ');
 
   function confirmArchive() {
     showAlert(
@@ -115,6 +113,11 @@ export default function ExerciseDetailScreen() {
           </>
         }
       >
+        {rank && (
+          <View style={styles.rank}>
+            <RankCard result={rank} lift={exercise.rankedKey !== null} oneOfTwo={ONE_OF_TWO[exercise.equipment ?? ''] ?? null} />
+          </View>
+        )}
         {sessions.length === 0 ? (
           <Text color={colors.textMuted}>Ainda não fizeste este exercício.</Text>
         ) : (
@@ -198,6 +201,7 @@ function SessionRow({ session }: { session: ExerciseSession }) {
 
 const styles = StyleSheet.create({
   subtitle: { marginTop: 4 },
+  rank: { marginBottom: 8 },
   marks: { flexDirection: 'row', gap: 8 },
   mark: { flex: 1, borderRadius: 20, backgroundColor: colors.card, paddingVertical: 14, paddingHorizontal: 16 },
   section: { marginTop: 20, marginBottom: 8 },

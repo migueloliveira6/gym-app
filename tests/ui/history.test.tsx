@@ -14,7 +14,7 @@ import HistoryScreen from '../../app/(tabs)/history';
 import ExercisesScreen from '../../app/(tabs)/exercises';
 import ExerciseDetailScreen from '../../app/exercise/[id]';
 import WorkoutDetailScreen from '../../app/history/[id]';
-import { BENCH, createSeededDb, SQUAT } from '../helpers/fixtures';
+import { BENCH, createSeededDb, FLYES, PULLUPS, SQUAT } from '../helpers/fixtures';
 
 const ROUTES = {
   '(tabs)/history': HistoryScreen,
@@ -141,13 +141,46 @@ describe('exercise detail', () => {
     expect(screen.getByText('80 × 5, 80 × 5')).toBeTruthy();
   });
 
-  test('a ranked exercise shows its rank', async () => {
-    const db = await createSeededDb();
-    await setBodyweight(db, '2026-06-01', 80);
-    await setSetting(db, 'sex', 'male');
-    await logWorkout(db, '2026-06-01T10:00:00Z', 'Push A', BENCH, [[100, 1]]);
-    await render(db, `/exercise/${BENCH}`);
-    expect(await screen.findByText('Peito, Barra. Supino: Ouro I')).toBeTruthy();
+  describe('rank', () => {
+    async function ready() {
+      const db = await createSeededDb();
+      await setBodyweight(db, '2026-06-01', 80);
+      await setSetting(db, 'sex', 'male');
+      return db;
+    }
+
+    test('one of the five lifts shows its rank and what is missing for the next one', async () => {
+      const db = await ready();
+      await logWorkout(db, '2026-06-01T10:00:00Z', 'Push A', BENCH, [[100, 1]]);
+      await render(db, `/exercise/${BENCH}`);
+      expect(await screen.findByLabelText('Rank de Supino: Ouro I')).toBeTruthy();
+      expect(screen.getByText('Faltam 13,4 kg de 1RM para Ouro II e 40 kg para Platina.')).toBeTruthy();
+    });
+
+    test('so does any other exercise done with weight; with dumbbells it says which weight counts', async () => {
+      const db = await ready();
+      await logWorkout(db, '2026-06-01T10:00:00Z', 'Push A', FLYES, [[23, 1]]);
+      await render(db, `/exercise/${FLYES}`);
+      expect(await screen.findByLabelText('Rank: Ouro II')).toBeTruthy();
+      expect(screen.getByText('Com halteres, conta o peso de um só.')).toBeTruthy();
+    });
+
+    test('before the first set it says where the ranks start', async () => {
+      await render(await ready(), `/exercise/${FLYES}`);
+      expect(await screen.findByLabelText('Rank: Sem rank')).toBeTruthy();
+      expect(screen.getByText('Bronze I a partir de 8 kg de 1RM.')).toBeTruthy();
+    });
+
+    test('without bodyweight it says so and opens the settings; a bodyweight exercise has no rank at all', async () => {
+      const db = await createSeededDb();
+      await render(db, `/exercise/${FLYES}`);
+      expect(await screen.findByText('Regista o teu peso corporal para veres os ranks.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Abrir definições' })).toBeTruthy();
+
+      await render(db, `/exercise/${PULLUPS}`);
+      expect(await screen.findByText('Pullups')).toBeTruthy();
+      expect(screen.queryByText(/ranks/)).toBeNull();
+    });
   });
 
   test('an exercise never done says so', async () => {
