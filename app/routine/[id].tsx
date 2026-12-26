@@ -177,7 +177,7 @@ export default function RoutineEditorScreen() {
             : { title: name, items: [{ label: 'Apagar rotina', danger: true, onPress: confirmDelete }] },
         ]}
       />
-      <ExercisePicker visible={picking} onPick={add} onClose={() => setPicking(false)} filters />
+      <ExercisePicker visible={picking} onPick={add} onClose={() => setPicking(false)} />
     </>
   );
 }

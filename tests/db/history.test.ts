@@ -6,6 +6,7 @@ import {
   exerciseHistory,
   exerciseSessions,
   getWorkoutDetail,
+  lastDoneByExercise,
   lastDoneByRoutine,
   listWorkouts,
   monthTotals,
@@ -16,7 +17,7 @@ import { createRoutine, deleteRoutine } from '@/db/repos/routines';
 import { addExercise, addSet, completeSet, finishWorkout, startWorkout } from '@/db/repos/workouts';
 import { findRecords } from '@/domain/records';
 
-import { BENCH, createSeededDb, FLYES, SQUAT } from '../helpers/fixtures';
+import { BENCH, createSeededDb, FLYES, PULLUPS, SQUAT } from '../helpers/fixtures';
 
 let db: Db;
 beforeEach(async () => {
@@ -244,6 +245,26 @@ describe('monthTotals', () => {
 
   test('nothing without workouts', async () => {
     expect(await monthTotals(db)).toEqual([]);
+  });
+});
+
+describe('lastDoneByExercise', () => {
+  test('the heaviest set of the last finished workout with the exercise, bodyweight ones included', async () => {
+    await logWorkout('2026-06-01T10:00:00Z', [[BENCH, [[100, 5]]], [PULLUPS, [[0, 8], [0, 10]]]]);
+    await logWorkout('2026-06-08T10:00:00Z', [[BENCH, [[90, 1, { warmup: true }], [80, 5], [80, 6], [70, 12]]]]);
+
+    expect(await lastDoneByExercise(db)).toEqual({
+      [BENCH]: { startedAt: '2026-06-08T10:00:00Z', weightKg: 80, reps: 6 },
+      [PULLUPS]: { startedAt: '2026-06-01T10:00:00Z', weightKg: 0, reps: 10 },
+    });
+  });
+
+  test('leaves out warm-ups and the workout in progress', async () => {
+    await logWorkout('2026-06-01T10:00:00Z', [[FLYES, [[10, 10, { warmup: true }]]]]);
+    const active = await startWorkout(db, { now: '2026-06-17T10:00:00Z' });
+    const weId = await addExercise(db, active, SQUAT);
+    await completeSet(db, await addSet(db, weId, { weightKg: 100, reps: 1 }), '2026-06-17T10:05:00Z');
+    expect(await lastDoneByExercise(db)).toEqual({});
   });
 });
 

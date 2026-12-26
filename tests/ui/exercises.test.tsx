@@ -17,9 +17,9 @@ const small: SeedExercise[] = [
   { id: 'Pushups', name: 'Pushups', muscleGroup: 'chest', equipment: 'body only' },
 ];
 
-async function openLibrary(): Promise<Db> {
-  const db = await createMemoryDb();
-  await seedExercises(db, small);
+async function openLibrary(ready?: Db): Promise<Db> {
+  const db = ready ?? (await createMemoryDb());
+  if (!ready) await seedExercises(db, small);
   const wrapper = ({ children }: { children: ReactNode }) => <DbProvider db={db}>{children}</DbProvider>;
   await renderRouter(
     { exercises: ExercisesScreen, 'exercise/new': NewExerciseScreen },
@@ -78,6 +78,35 @@ test('each exercise shows its best estimated 1RM', async () => {
   await screen.findByLabelText('Nome');
   await act(async () => router.back());
   expect(await screen.findByText('116,7 kg')).toBeTruthy();
+});
+
+test('the exercises already done come first, the latest on top, with what was done', async () => {
+  const db = await createMemoryDb();
+  await seedExercises(db, small);
+  await logWorkout(db, daysAgo(9), [['Pushups', [[0, 20]]]]);
+  await logWorkout(db, daysAgo(2), [['Dumbbell_Flyes', [[12.5, 10], [15, 8]]]]);
+  await openLibrary(db);
+
+  expect(await screen.findByText('Já fizeste')).toBeTruthy();
+  expect(screen.getByText('Todos os outros')).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: /^(Barbell Squat|Dumbbell Flyes|Pushups)$/ }).map((row) => row.props.accessibilityLabel)).toEqual([
+    'Dumbbell Flyes',
+    'Pushups',
+    'Barbell Squat',
+  ]);
+  expect(screen.getByText('Última vez: há 2 dias, 15 kg × 8')).toBeTruthy();
+  expect(screen.getByText('Última vez: há 9 dias, 20 reps')).toBeTruthy();
+
+  // Nothing left to tell apart: no second title.
+  await fireEvent.changeText(screen.getByLabelText('Pesquisar exercícios'), 'fly');
+  await waitFor(() => expect(screen.queryByText('Todos os outros')).toBeNull());
+  expect(screen.getByText('Já fizeste')).toBeTruthy();
+});
+
+test('with nothing done yet the list has no titles', async () => {
+  await openLibrary();
+  expect(screen.queryByText('Já fizeste')).toBeNull();
+  expect(screen.queryByText('Todos os outros')).toBeNull();
 });
 
 test('creating a custom exercise makes it appear in the list', async () => {

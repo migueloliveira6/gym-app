@@ -4,8 +4,11 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { Db } from '@/db/Db';
 import { useDb } from '@/db/DbContext';
 import { listExercises, type Exercise } from '@/db/repos/exercises';
-import { bestE1rmByExercise } from '@/db/repos/history';
+import { bestE1rmByExercise, lastDoneByExercise, type LastDone } from '@/db/repos/history';
+import { toLisbonDate } from '@/domain/dates';
 import { formatKg } from '@/domain/format';
+import { daysAgoLabel, daysBetween } from '@/domain/trainingDays';
+import { valuesText } from '@/domain/workoutFlow';
 
 import { Button, ChipPicker } from './controls';
 import { fontFamily } from './fonts';
@@ -20,28 +23,31 @@ import { useFocusData } from './useFocusData';
 export type ExerciseFilter = { muscle: string | null; equipment: string | null };
 export const NO_FILTER: ExerciseFilter = { muscle: null, equipment: null };
 
-const loadBest = (db: Db) => bestE1rmByExercise(db);
+async function loadDone(db: Db) {
+  const [best, last] = await Promise.all([bestE1rmByExercise(db), lastDoneByExercise(db)]);
+  return { best, last };
+}
 
-/** The exercises with their best e1RM, and the search at the bottom. With `onFilter`, also the muscle and equipment filters. */
+/** The exercises, the ones already done first, with the search and the filters at the bottom. */
 export function ExerciseBrowser({
   bar,
   onPick,
-  filter = NO_FILTER,
+  filter,
   onFilter,
   tab = false,
   autoFocus = false,
 }: {
   bar: ReactNode;
   onPick: (exercise: Exercise) => void;
-  filter?: ExerciseFilter;
-  onFilter?: (filter: ExerciseFilter) => void;
+  filter: ExerciseFilter;
+  onFilter: (filter: ExerciseFilter) => void;
   tab?: boolean;
   autoFocus?: boolean;
 }) {
   const db = useDb();
   const [query, setQuery] = useState('');
   const { muscle, equipment } = filter;
-  const best = useFocusData(useCallback(() => loadBest(db), [db]));
+  const history = useFocusData(useCallback(() => loadDone(db), [db]));
   const exercises = useFocusData(
     useCallback(
       () => listExercises(db, { query, muscleGroup: muscle ?? undefined, equipment: equipment ?? undefined }),
@@ -49,6 +55,15 @@ export function ExerciseBrowser({
     ),
   );
   const total = count(exercises?.length ?? 0, 'exercício', 'exercícios');
+
+  const last = history?.last ?? {};
+  const done = (exercises ?? []).filter((e) => last[e.id]).sort((a, b) => last[b.id].startedAt.localeCompare(last[a.id].startedAt));
+  const others = (exercises ?? []).filter((e) => !last[e.id]);
+  /** The title over the first row of each group; none until something was done. */
+  const titleAt = (index: number) => {
+    if (done.length === 0) return null;
+    return index === 0 ? 'Já fizeste' : index === done.length ? 'Todos os outros' : null;
+  };
 
   return (
     <HalvesList
@@ -64,12 +79,25 @@ export function ExerciseBrowser({
           </Text>
         </>
       }
-      data={exercises ?? []}
-      extraData={best}
+      data={history ? [...done, ...others] : []}
+      extraData={history}
       keyExtractor={(e) => e.id}
-      empty={exercises && <Text color={colors.textMuted}>Nenhum exercício encontrado.</Text>}
+      empty={exercises && history && <Text color={colors.textMuted}>Nenhum exercício encontrado.</Text>}
       renderItem={(exercise, index) => (
-        <ExerciseRow exercise={exercise} best={best?.[exercise.id]} first={index === 0} onPress={() => onPick(exercise)} />
+        <>
+          {titleAt(index) && (
+            <Text size={20} weight={700} accessibilityRole="header" style={index > 0 && styles.secondTitle}>
+              {titleAt(index)}
+            </Text>
+          )}
+          <ExerciseRow
+            exercise={exercise}
+            best={history?.best[exercise.id]}
+            last={last[exercise.id]}
+            first={index === 0 || titleAt(index) !== null}
+            onPress={() => onPick(exercise)}
+          />
+        </>
       )}
       footer={
         <View style={styles.footer}>
@@ -89,14 +117,32 @@ export function ExerciseBrowser({
               <Icon name="search" size={20} color={colors.sageMuted} />
             </View>
           </View>
-          {onFilter && <Filters filter={filter} onFilter={onFilter} total={total} />}
+          <Filters filter={filter} onFilter={onFilter} total={total} />
         </View>
       }
     />
   );
 }
 
-function ExerciseRow({ exercise, best, first, onPress }: { exercise: Exercise; best?: number; first: boolean; onPress: () => void }) {
+/** "Última vez: há 2 dias, 80 kg × 5". */
+function lastText({ startedAt, weightKg, reps }: LastDone): string {
+  const days = daysBetween(toLisbonDate(startedAt), toLisbonDate(new Date().toISOString()));
+  return `Última vez: ${daysAgoLabel(days).toLowerCase()}, ${valuesText({ weightKg: weightKg || null, reps })}`;
+}
+
+function ExerciseRow({
+  exercise,
+  best,
+  last,
+  first,
+  onPress,
+}: {
+  exercise: Exercise;
+  best?: number;
+  last?: LastDone;
+  first: boolean;
+  onPress: () => void;
+}) {
   const details = [
     muscleLabel(exercise.muscleGroup),
     exercise.equipment && equipmentLabel(exercise.equipment),
@@ -116,6 +162,11 @@ function ExerciseRow({ exercise, best, first, onPress }: { exercise: Exercise; b
         <Text size={14} color={colors.textMuted}>
           {details.filter(Boolean).join(', ')}
         </Text>
+        {last && (
+          <Text size={14} color={colors.textMuted} tabular>
+            {lastText(last)}
+          </Text>
+        )}
       </View>
       {best !== undefined && (
         <Text weight={700} color={colors.sage} tabular accessibilityLabel={`1RM estimado ${formatKg(best)} kg`}>
@@ -167,6 +218,7 @@ function Filters({ filter, onFilter, total }: { filter: ExerciseFilter; onFilter
 
 const styles = StyleSheet.create({
   headline: { marginTop: 6 },
+  secondTitle: { marginTop: 24 },
   row: { minHeight: 62, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
   line: { borderTopWidth: 1, borderTopColor: colors.line },
   pressed: { opacity: 0.6 },

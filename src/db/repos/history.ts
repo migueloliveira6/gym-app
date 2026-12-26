@@ -312,6 +312,22 @@ export async function monthTotals(db: Db): Promise<MonthTotal[]> {
   return [...months.values()];
 }
 
+export type LastDone = { /** Start of the workout. */ startedAt: string; weightKg: number; reps: number };
+
+/** The heaviest set of the last finished workout with each exercise, by exercise id. Bodyweight sets count, warm-ups do not. */
+export async function lastDoneByExercise(db: Db): Promise<Record<string, LastDone>> {
+  const rows = await db.all<{ exercise_id: string; started_at: string; weight_kg: number; reps: number }>(
+    `SELECT we.exercise_id, w.started_at, s.weight_kg, s.reps FROM sets s
+     JOIN workout_exercises we ON we.id = s.workout_exercise_id
+     JOIN workouts w ON w.id = we.workout_id
+     WHERE w.ended_at IS NOT NULL AND s.completed_at IS NOT NULL AND s.is_warmup = 0
+     ORDER BY w.started_at DESC, s.weight_kg DESC, s.reps DESC`,
+  );
+  const last: Record<string, LastDone> = {};
+  for (const r of rows) last[r.exercise_id] ??= { startedAt: r.started_at, weightKg: r.weight_kg, reps: r.reps };
+  return last;
+}
+
 /** The best e1RM of each exercise that has one, from the valid sets of finished workouts. */
 export async function bestE1rmByExercise(db: Db): Promise<Record<string, number>> {
   const rows = await db.all<SetRow & { exercise_id: string }>(

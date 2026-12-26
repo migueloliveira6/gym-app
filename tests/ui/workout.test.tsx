@@ -362,6 +362,25 @@ describe('one exercise at a time', () => {
     expect(await savedSets(db)).toEqual([[0, 0, false]]);
   });
 
+  test('choosing an exercise has the muscle and equipment filters, here and in the whole workout', async () => {
+    const db = await createSeededDb();
+    await render(db, `/workout/${await startWorkout(db, { now: new Date().toISOString() })}`);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Adicionar exercício' }));
+    await screen.findByRole('button', { name: 'Barbell Squat' });
+    await press('Filtros');
+    await press('Peito');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Barbell Squat' })).toBeNull());
+    await press('Dumbbell Flyes');
+    await screen.findByRole('button', { name: 'Concluir série 1, Dumbbell Flyes' });
+
+    await press('Ver o treino todo');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Adicionar exercício' }));
+    await screen.findByRole('button', { name: 'Barbell Squat' });
+    await press('Filtros');
+    await press('Peito');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Barbell Squat' })).toBeNull());
+  });
+
   test('the rest shows what comes next, and the set just done can be corrected', async () => {
     const db = await openTwo(120);
     await doSet(S1, '100', '5');
