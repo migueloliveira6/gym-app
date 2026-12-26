@@ -92,7 +92,7 @@ Regra: ligado a um dos cinco → esse, fator 1. Senão, fator próprio na tabela
 
 ### Task 5: Como se faz: fotografias e músculos
 
-**Files:** Create `scripts/fetch-exercise-photos.js`, `assets/photos/*.webp`, `src/ui/exercisePhotos.ts` (gerado), `src/ui/ExercisePhotos.tsx`, `src/ui/bodyShapes.ts` (formas do `react-native-body-highlighter`, MIT), `src/ui/MuscleMap.tsx`. Modify `src/ui/theme.ts`, `app/exercise/[id].tsx`, `app/workout/[id].tsx`, `src/ui/ExerciseBrowser.tsx`. Test `tests/ui/exerciseGuide.test.tsx`.
+**Files:** Create `scripts/fetch-exercise-photos.js`, `assets/photos/*.webp`, `src/ui/photoFiles.ts` (gerado), `src/ui/ExercisePhotos.tsx`, `src/ui/bodyShapes.ts` (formas do `react-native-body-highlighter`, MIT), `src/ui/MuscleMap.tsx`. Modify `src/ui/theme.ts`, `app/exercise/[id].tsx`, `app/workout/[id].tsx`, `src/ui/ExerciseBrowser.tsx`. Test `tests/ui/exerciseGuide.test.tsx`.
 
 **Interfaces — Produces:** `ExercisePhotos({ id, name })`, `ExerciseThumb({ id })`, `MuscleMap({ primary: string; secondary: string[] })`. Uma imagem por exercício com as duas fotografias lado a lado (2 × 480×320, WebP).
 

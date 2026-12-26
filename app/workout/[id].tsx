@@ -17,6 +17,7 @@ import { useKeyboardOpen } from '@/ui/useKeyboardOpen';
 import { useRestLeft } from '@/ui/useRestLeft';
 import { Elapsed, FinishButton } from '@/ui/workout/BarItems';
 import { confirmRemoveExercise } from '@/ui/workout/confirmRemoveExercise';
+import { HowToSheet } from '@/ui/workout/HowToSheet';
 import { NoteSheet } from '@/ui/workout/NoteSheet';
 import { NothingLeft } from '@/ui/workout/NothingLeft';
 import { RestControls, RestCountdown } from '@/ui/workout/Rest';
@@ -48,7 +49,7 @@ export default function WorkoutScreen() {
   const typing = useKeyboardOpen();
   const { confirmFinish } = useEndWorkout();
   const [loaded, setLoaded] = useState(false);
-  const [open, setOpen] = useState<'menu' | 'note' | 'picker' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'howTo' | 'note' | 'picker' | null>(null);
   const close = () => setOpen(null);
 
   useEffect(() => {
@@ -175,12 +176,14 @@ export default function WorkoutScreen() {
             toggleWarmup: (s) => actions.updateSet(s.id, { isWarmup: !s.isWarmup }),
             removeSet: (s) => actions.removeSet(s.id),
             addSet: () => addSet(exercise),
+            howTo: () => setOpen('howTo'),
             note: () => setOpen('note'),
             history: () => router.push({ pathname: '/exercise/[id]', params: { id: exercise.exerciseId } }),
             remove: () => confirmRemoveExercise(exercise, actions.removeExercise),
           })}
         />
       )}
+      {exercise && open === 'howTo' && <HowToSheet exercise={exercise} onClose={close} />}
       {exercise && open === 'note' && <NoteSheet exercise={exercise} onClose={close} />}
       <ExercisePicker
         visible={open === 'picker'}
@@ -201,6 +204,7 @@ function exerciseMenu(
     toggleWarmup: (set: ActiveSet) => void;
     removeSet: (set: ActiveSet) => void;
     addSet: () => void;
+    howTo: () => void;
     note: () => void;
     history: () => void;
     remove: () => void;
@@ -211,6 +215,7 @@ function exerciseMenu(
       title: exercise.exerciseName,
       items: [
         { label: 'Adicionar série', hint: exercise.sets.length ? 'igual à última' : undefined, onPress: run.addSet },
+        { label: 'Como se faz', onPress: run.howTo },
         { label: exercise.note ? 'Mudar a nota' : 'Escrever nota', onPress: run.note },
         { label: 'Ver histórico e recordes', onPress: run.history },
         { label: 'Remover do treino', danger: true, onPress: run.remove },

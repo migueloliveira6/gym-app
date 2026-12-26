@@ -94,8 +94,8 @@ test('the exercises already done come first, the latest on top, with what was do
     'Pushups',
     'Barbell Squat',
   ]);
-  expect(screen.getByText('Última vez: há 2 dias, 15 kg × 8')).toBeTruthy();
-  expect(screen.getByText('Última vez: há 9 dias, 20 reps')).toBeTruthy();
+  expect(screen.getByText('Há 2 dias, 15 kg × 8')).toBeTruthy();
+  expect(screen.getByText('Há 9 dias, 20 reps')).toBeTruthy();
 
   // Nothing left to tell apart: no second title.
   await fireEvent.changeText(screen.getByLabelText('Pesquisar exercícios'), 'fly');

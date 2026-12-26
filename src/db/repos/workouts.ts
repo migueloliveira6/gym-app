@@ -21,6 +21,7 @@ export type ActiveExercise = {
   id: string;
   exerciseId: string;
   exerciseName: string;
+  muscleGroup: string;
   equipment: string | null;
   position: number;
   note: string | null;
@@ -153,9 +154,10 @@ export async function getActiveWorkout(db: Db): Promise<ActiveWorkout | null> {
     position: number;
     note: string | null;
     name: string;
+    muscle_group: string;
     equipment: string | null;
   }>(
-    `SELECT we.id, we.exercise_id, we.position, we.note, e.name, e.equipment
+    `SELECT we.id, we.exercise_id, we.position, we.note, e.name, e.muscle_group, e.equipment
      FROM workout_exercises we
      JOIN exercises e ON e.id = we.exercise_id
      WHERE we.workout_id = ?
@@ -191,6 +193,7 @@ export async function getActiveWorkout(db: Db): Promise<ActiveWorkout | null> {
       id: e.id,
       exerciseId: e.exercise_id,
       exerciseName: e.name,
+      muscleGroup: e.muscle_group,
       equipment: e.equipment,
       position: e.position,
       note: e.note,

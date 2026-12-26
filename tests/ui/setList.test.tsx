@@ -8,6 +8,7 @@ const exercise = (name: string): ActiveExercise => ({
   id: name,
   exerciseId: name,
   exerciseName: name,
+  muscleGroup: 'chest',
   equipment: 'barbell',
   position: 0,
   note: null,

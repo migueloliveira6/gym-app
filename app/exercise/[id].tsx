@@ -7,16 +7,19 @@ import { useDb } from '@/db/DbContext';
 import { archiveExercise, getExercise } from '@/db/repos/exercises';
 import { bestE1rmBySession, exerciseHistory, exerciseSessions, type ExerciseSession } from '@/db/repos/history';
 import { formatLisbonDate, formatShortDay } from '@/domain/dates';
+import { exerciseInfo } from '@/domain/exerciseInfo';
 import { formatKg } from '@/domain/format';
 import { exerciseRank } from '@/domain/rankView';
 import { bestMarks } from '@/domain/records';
 import { showAlert } from '@/ui/alert';
 import { IconButton } from '@/ui/controls';
+import { ExercisePhotos } from '@/ui/ExercisePhotos';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
 import { Icon } from '@/ui/Icon';
 import { count, equipmentLabel, muscleLabel } from '@/ui/labels';
 import { LineChart } from '@/ui/LineChart';
 import { Menu } from '@/ui/Menu';
+import { MuscleMap } from '@/ui/MuscleMap';
 import { RankCard } from '@/ui/Rank';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/theme';
@@ -40,7 +43,7 @@ async function loadExercise(db: Db, id: string) {
   return { exercise, marks: bestMarks(sets), chart, sessions, rank };
 }
 
-/** One exercise: e1RM over time, its rank, best marks with their dates, and past sessions. */
+/** One exercise: how it is done, e1RM over time, its rank, best marks with their dates, and past sessions. */
 export default function ExerciseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
@@ -113,15 +116,12 @@ export default function ExerciseDetailScreen() {
           </>
         }
       >
-        {rank && (
-          <View style={styles.rank}>
+        <View style={styles.blocks}>
+          <ExercisePhotos id={exercise.id} />
+          {rank && (
             <RankCard result={rank} lift={exercise.rankedKey !== null} oneOfTwo={ONE_OF_TWO[exercise.equipment ?? ''] ?? null} />
-          </View>
-        )}
-        {sessions.length === 0 ? (
-          <Text color={colors.textMuted}>Ainda não fizeste este exercício.</Text>
-        ) : (
-          <>
+          )}
+          {sessions.length > 0 && (
             <View style={styles.marks}>
               <Mark
                 label="Peso máximo"
@@ -135,14 +135,16 @@ export default function ExerciseDetailScreen() {
                 date={marks.e1rm?.completedAt}
               />
             </View>
-            <Text size={20} weight={700} accessibilityRole="header" style={styles.section}>
-              Sessões
-            </Text>
-            {sessions.map((s) => (
-              <SessionRow key={s.workoutId} session={s} />
-            ))}
-          </>
-        )}
+          )}
+          <MuscleMap main={exercise.muscleGroup} helpers={exerciseInfo(exercise.id)?.secondaryMuscles ?? []} />
+        </View>
+        <Text size={20} weight={700} accessibilityRole="header" style={styles.section}>
+          Sessões
+        </Text>
+        {sessions.length === 0 && <Text color={colors.textMuted}>Ainda não fizeste este exercício.</Text>}
+        {sessions.map((s) => (
+          <SessionRow key={s.workoutId} session={s} />
+        ))}
       </HalvesScroll>
       <Menu
         visible={menu}
@@ -201,7 +203,7 @@ function SessionRow({ session }: { session: ExerciseSession }) {
 
 const styles = StyleSheet.create({
   subtitle: { marginTop: 4 },
-  rank: { marginBottom: 8 },
+  blocks: { gap: 16 },
   marks: { flexDirection: 'row', gap: 8 },
   mark: { flex: 1, borderRadius: 20, backgroundColor: colors.card, paddingVertical: 14, paddingHorizontal: 16 },
   section: { marginTop: 20, marginBottom: 8 },

@@ -9,6 +9,7 @@ function block(id: string, sets: SetSpec[], opts: Partial<ActiveExercise> = {}):
     id,
     exerciseId: `ex-${id}`,
     exerciseName: id,
+    muscleGroup: 'chest',
     equipment: 'barbell',
     position: 0,
     note: null,

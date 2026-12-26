@@ -12,6 +12,7 @@ import { valuesText } from '@/domain/workoutFlow';
 
 import { Button, ChipPicker } from './controls';
 import { fontFamily } from './fonts';
+import { ExerciseThumb } from './ExercisePhotos';
 import { HalvesList } from './Halves';
 import { Icon } from './Icon';
 import { count, EQUIPMENT_OPTIONS, equipmentLabel, MUSCLE_OPTIONS, muscleLabel } from './labels';
@@ -124,10 +125,10 @@ export function ExerciseBrowser({
   );
 }
 
-/** "Última vez: há 2 dias, 80 kg × 5". */
+/** "Há 2 dias, 80 kg × 5". */
 function lastText({ startedAt, weightKg, reps }: LastDone): string {
   const days = daysBetween(toLisbonDate(startedAt), toLisbonDate(new Date().toISOString()));
-  return `Última vez: ${daysAgoLabel(days).toLowerCase()}, ${valuesText({ weightKg: weightKg || null, reps })}`;
+  return `${daysAgoLabel(days)}, ${valuesText({ weightKg: weightKg || null, reps })}`;
 }
 
 function ExerciseRow({
@@ -155,6 +156,7 @@ function ExerciseRow({
       onPress={onPress}
       style={({ pressed }) => [styles.row, !first && styles.line, pressed && styles.pressed]}
     >
+      <ExerciseThumb id={exercise.id} />
       <View style={styles.rowText}>
         <Text size={17} weight={600} numberOfLines={2}>
           {exercise.name}

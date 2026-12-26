@@ -25,6 +25,8 @@ export const colors = {
   disabled: '#3B6B5A',
   fill: '#32746D', // shapes only: not enough contrast for text
   danger: '#F49A8C',
+  muscle: '#E5534B', // the body map: the muscle an exercise is for
+  muscleHelper: '#8F3D38', // and the ones that help
   shade: 'rgba(1, 21, 2, 0.62)', // over the screen, behind a sheet
 } as const;
 
