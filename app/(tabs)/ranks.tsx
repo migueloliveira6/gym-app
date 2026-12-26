@@ -4,10 +4,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/DbContext';
 import { computeRanks } from '@/domain/rankView';
-import { MAX_STEP, STEP_NAMES, type StepInfo } from '@/domain/ranks';
 import { Button, IconButton } from '@/ui/controls';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
-import { RankRow, RANKS_MISSING } from '@/ui/Rank';
+import { progressText, RankRow, RANKS_MISSING } from '@/ui/Rank';
 import { RankPentagon } from '@/ui/RankPentagon';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/theme';
@@ -92,11 +91,6 @@ export default function RanksScreen() {
       </Text>
     </HalvesScroll>
   );
-}
-
-function progressText({ step, progress }: StepInfo) {
-  if (step === MAX_STEP) return 'Nível máximo';
-  return `${Math.floor(progress * 100)}% até ${STEP_NAMES[step + 1]}`;
 }
 
 const styles = StyleSheet.create({

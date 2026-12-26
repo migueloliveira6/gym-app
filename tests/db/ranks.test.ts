@@ -2,7 +2,7 @@ import type { Db } from '@/db/Db';
 import { latestBodyweight, listBodyweight, setBodyweight } from '@/db/repos/bodyweight';
 import { archiveExercise, createExercise, getExercise } from '@/db/repos/exercises';
 import { getSetting, setSetting } from '@/db/repos/settings';
-import { computeRanks, exerciseRank, rankUps, type RanksView } from '@/domain/rankView';
+import { computeRanks, exerciseRank, rankUps, workoutRanks, type RanksView } from '@/domain/rankView';
 import { stepOf } from '@/domain/ranks';
 
 import { BENCH, createSeededDb, FLYES, logWorkout, PULLUPS, SQUAT } from '../helpers/fixtures';
@@ -194,6 +194,46 @@ describe('exerciseRank', () => {
     expect(await rankOf(FLYES)).toEqual({ status: 'missing_bodyweight' });
     await setBodyweight(db, '2026-06-01', 80);
     expect(await rankOf(FLYES)).toEqual({ status: 'missing_sex' });
+  });
+});
+
+describe('workoutRanks', () => {
+  test('every exercise of the workout once, in order, with its rank and where it came from', async () => {
+    await ready();
+    await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[60, 1]]], [FLYES, [[20, 1]]]]);
+    const id = await logWorkout(db, '2026-06-08T10:00:00Z', [
+      [FLYES, [[18, 1]]],
+      [BENCH, [[90, 1]]],
+      [PULLUPS, [[0, 10]]],
+      [BENCH, [[100, 1]]],
+      [SQUAT, [[60, 15]]],
+    ]);
+    const view = await workoutRanks(db, id);
+    if (view.status !== 'ok') throw new Error(view.status);
+
+    expect(view.exercises.map((e) => [e.exercise.id, e.rank?.level.name ?? null, e.from])).toEqual([
+      [FLYES, 'Ouro I', null], // did less than before: the rank stays
+      [BENCH, 'Ouro I', 4], // was Prata I
+      [PULLUPS, null, null],
+      [SQUAT, 'Sem rank', null], // over 12 reps
+    ]);
+    expect(view.overall).toMatchObject({ name: 'Ouro I' });
+    expect(view.best).toEqual({ key: 'overall', name: 'Geral', from: 4, to: 7 });
+  });
+
+  test('the best news is the overall rank, else the highest rank reached', async () => {
+    await ready();
+    const custom = await createExercise(db, { name: 'Press no cabo', muscleGroup: 'chest', equipment: 'cable' });
+    const id = await logWorkout(db, '2026-06-01T10:00:00Z', [[custom.id, [[30, 5]]], [FLYES, [[20, 1]]]]);
+    expect(await workoutRanks(db, id)).toMatchObject({ overall: null, best: { key: FLYES, to: 7 } });
+
+    const same = await logWorkout(db, '2026-06-08T10:00:00Z', [[FLYES, [[10, 1]]]]);
+    expect(await workoutRanks(db, same)).toMatchObject({ best: null });
+  });
+
+  test('says what is missing', async () => {
+    const id = await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[60, 1]]]]);
+    expect(await workoutRanks(db, id)).toEqual({ status: 'missing_bodyweight' });
   });
 });
 

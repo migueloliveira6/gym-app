@@ -1,7 +1,7 @@
 import type { Db } from '@/db/Db';
 import { latestBodyweight } from '@/db/repos/bodyweight';
 import type { Exercise } from '@/db/repos/exercises';
-import { setsByExercise, type ExerciseSets } from '@/db/repos/history';
+import { getWorkoutDetail, setsByExercise, type ExerciseSets } from '@/db/repos/history';
 import { getSetting } from '@/db/repos/settings';
 
 import { estimateE1rm } from './e1rm';
@@ -91,22 +91,30 @@ function liftRank(key: RankedKey, done: ExerciseSets[], body: Body): RankedLift 
   return rankOf({ key, name: RANKED_NAMES[key], lift: key, factor: 1, sets }, body);
 }
 
+/** The rank of an exercise, done or not (its lift's, when linked to one); null when it cannot have one. */
+function rankIn(done: ExerciseSets[], exercise: Exercise, body: Body): Rank | null {
+  if (exercise.rankedKey) return liftRank(exercise.rankedKey, done, body);
+  const scale = rankScale(exercise);
+  if (!scale) return null;
+  const sets = done.find((d) => d.exercise.id === exercise.id)?.sets ?? [];
+  return rankOf({ key: exercise.id, name: exercise.name, ...scale, sets }, body);
+}
+
 /** The ranks from the exercises done, the latest bodyweight and the table (sex). */
 export function buildRanksView(input: { bodyweightKg: number | null; sex: string | null; done: ExerciseSets[] }): RanksView {
   const body = checkBody(input.bodyweightKg, input.sex);
   if (body.status !== 'ok') return body;
 
   const lifts = RANKED_KEYS.map((key) => liftRank(key, input.done, body));
-  const exercises: Rank[] = [];
-  for (const { exercise, sets } of input.done) {
-    const scale = exercise.rankedKey || exercise.archived ? null : rankScale(exercise);
-    if (scale) exercises.push(rankOf({ key: exercise.id, name: exercise.name, ...scale, sets }, body));
-  }
+  const exercises = input.done
+    .filter(({ exercise }) => !exercise.rankedKey && !exercise.archived)
+    .map(({ exercise }) => rankIn(input.done, exercise, body))
+    .filter((rank) => rank !== null && rank.e1rm !== null) as Rank[];
   return {
     status: 'ok',
     overall: stepOf(overallScore(lifts.filter((l) => l.e1rm !== null).map((l) => l.score))),
     lifts,
-    exercises: exercises.filter((e) => e.e1rm !== null).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)),
+    exercises: exercises.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)),
   };
 }
 
@@ -116,16 +124,13 @@ export async function computeRanks(db: Db, opts: { excludeWorkoutId?: string } =
   return buildRanksView({ bodyweightKg, sex, done });
 }
 
-/** The rank of one exercise, done or not (its lift's, when linked to one); null when it cannot have one. */
+/** The rank of one exercise, for its page; null when it cannot have one. */
 export async function exerciseRank(db: Db, exercise: Exercise): Promise<RanksMissing | { status: 'ok'; rank: Rank } | null> {
-  const scale = rankScale(exercise);
-  if (!scale) return null;
+  if (!rankScale(exercise)) return null;
   const body = await readBody(db);
   if (body.status !== 'ok') return body;
-  const done = await setsByExercise(db);
-  if (exercise.rankedKey) return { status: 'ok', rank: liftRank(exercise.rankedKey, done, body) };
-  const sets = done.find((d) => d.exercise.id === exercise.id)?.sets ?? [];
-  return { status: 'ok', rank: rankOf({ key: exercise.id, name: exercise.name, ...scale, sets }, body) };
+  const rank = rankIn(await setsByExercise(db), exercise, body);
+  return rank && { status: 'ok', rank };
 }
 
 /** `key` is 'overall', a ranked lift or an exercise id; `from` and `to` are steps (STEP_NAMES). */
@@ -139,4 +144,40 @@ export function rankUps(before: RanksView, after: RanksView): RankUp[] {
     { key: 'overall', name: 'Geral', from: before.overall.step, to: after.overall.step },
     ...[...after.lifts, ...after.exercises].map((r) => ({ key: r.key, name: r.name, from: old.get(r.key) ?? 0, to: r.level.step })),
   ].filter((up) => up.to > up.from);
+}
+
+export type WorkoutRanks = {
+  status: 'ok';
+  /** Null until one of the five main lifts is done. */
+  overall: StepInfo | null;
+  /** The best news: the overall rank if it went up, else the highest rank reached; null when nothing went up. */
+  best: RankUp | null;
+  /** The exercises of the workout, in order. `from` is the step they were at, for the ones that went up. */
+  exercises: { exercise: Exercise; rank: Rank | null; from: number | null }[];
+};
+
+/** The rank of each exercise of a finished workout, compared with how it was before that workout. */
+export async function workoutRanks(db: Db, workoutId: string): Promise<RanksMissing | WorkoutRanks> {
+  const body = await readBody(db);
+  if (body.status !== 'ok') return body;
+  const [detail, before, after] = await Promise.all([
+    getWorkoutDetail(db, workoutId),
+    setsByExercise(db, { excludeWorkoutId: workoutId }),
+    setsByExercise(db),
+  ]);
+
+  const view = buildRanksView({ ...body, done: after });
+  const ups = rankUps(buildRanksView({ ...body, done: before }), view);
+  const ids = [...new Set(detail?.exercises.map((e) => e.exerciseId))];
+  const exercises = ids.flatMap((id) => after.filter((d) => d.exercise.id === id).map((d) => d.exercise));
+  return {
+    status: 'ok',
+    overall: view.status === 'ok' && view.lifts.some((l) => l.e1rm !== null) ? view.overall : null,
+    best: ups.find((up) => up.key === 'overall') ?? [...ups].sort((a, b) => b.to - a.to)[0] ?? null,
+    exercises: exercises.map((exercise) => ({
+      exercise,
+      rank: rankIn(after, exercise, body),
+      from: ups.find((up) => up.key === (exercise.rankedKey ?? exercise.id))?.from ?? null,
+    })),
+  };
 }

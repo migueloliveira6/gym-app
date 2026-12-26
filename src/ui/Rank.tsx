@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatKg } from '@/domain/format';
-import { LEVEL_NAMES, MAX_STEP, STEP_NAMES } from '@/domain/ranks';
-import type { Rank, RanksMissing } from '@/domain/rankView';
+import { LEVEL_NAMES, MAX_STEP, STEP_NAMES, type StepInfo } from '@/domain/ranks';
+import type { Rank, RanksMissing, WorkoutRanks } from '@/domain/rankView';
 
 import { TextButton } from './controls';
 import { Text } from './Text';
@@ -14,7 +14,15 @@ export const RANKS_MISSING: Record<RanksMissing['status'], string> = {
   missing_sex: 'Escolhe a tabela dos ranks (homens ou mulheres) nas definições.',
 };
 
+/** "35% até Ouro II". */
+export function progressText({ step, progress }: StepInfo): string {
+  if (step === MAX_STEP) return 'Nível máximo';
+  return `${Math.floor(progress * 100)}% até ${STEP_NAMES[step + 1]}`;
+}
+
 const missingKg = (rank: Rank, targetKg: number) => `${formatKg(Math.max(0, Math.round((targetKg - (rank.e1rm ?? 0)) * 10) / 10))} kg`;
+
+const markText = (rank: Rank) => (rank.e1rm === null ? 'Sem séries de 1 a 12 reps' : `1RM ${formatKg(rank.e1rm)} kg`);
 
 /** "faltam 5 kg para Prata III", or where the ranks start for an exercise never done. */
 function nextText(rank: Rank): string {
@@ -23,35 +31,96 @@ function nextText(rank: Rank): string {
   return `faltam ${missingKg(rank, rank.nextTargetKg)} para ${STEP_NAMES[rank.level.step + 1]}`;
 }
 
-/** An exercise with its rank, in a list. `note` takes the place of its best mark. */
-export function RankRow({ rank, note, first, onPress }: { rank: Rank; note?: string; first: boolean; onPress?: () => void }) {
-  const mark = rank.e1rm === null ? 'Sem séries de 1 a 12 reps' : `1RM ${formatKg(rank.e1rm)} kg`;
+type RowProps = {
+  name: string;
+  level: StepInfo | null;
+  /** Second line: on the left (`news` in the colour that stands out) and on the right. */
+  left: string;
+  news?: boolean;
+  right?: string;
+  says: string;
+  first: boolean;
+  onPress?: () => void;
+};
+
+function Row({ name, level, left, news = false, right, says, first, onPress }: RowProps) {
   return (
     <Pressable
       accessible
       accessibilityRole={onPress && 'button'}
-      accessibilityLabel={[`${rank.name}: ${rank.level.name}`, note].filter(Boolean).join('. ')}
+      accessibilityLabel={says}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.row, !first && styles.line, pressed && styles.pressed]}
     >
       <View style={styles.rowLine}>
         <Text size={17} weight={700} numberOfLines={2} style={styles.name}>
-          {rank.name}
+          {name}
         </Text>
-        <Text weight={700} color={levelColors[rank.level.level]}>
-          {rank.level.name}
-        </Text>
+        {level && (
+          <Text weight={700} color={levelColors[level.level]}>
+            {level.name}
+          </Text>
+        )}
       </View>
       <View style={styles.rowLine}>
-        <Text size={14} color={note ? colors.sage : colors.textMuted} weight={note ? 700 : 500} tabular>
-          {note ?? mark}
+        <Text size={14} color={news ? colors.sage : colors.textMuted} weight={news ? 700 : 500} tabular>
+          {left}
         </Text>
-        <Text size={14} color={colors.textMuted} tabular style={styles.next}>
-          {nextText(rank)}
-        </Text>
+        {right && (
+          <Text size={14} color={colors.textMuted} tabular style={styles.next}>
+            {right}
+          </Text>
+        )}
       </View>
     </Pressable>
+  );
+}
+
+/** An exercise with its rank, in a list. */
+export function RankRow({ rank, first, onPress }: { rank: Rank; first: boolean; onPress?: () => void }) {
+  return (
+    <Row
+      name={rank.name}
+      level={rank.level}
+      left={markText(rank)}
+      right={nextText(rank)}
+      says={`${rank.name}: ${rank.level.name}`}
+      first={first}
+      onPress={onPress}
+    />
+  );
+}
+
+/** The rank of every exercise of the workout just finished, and the overall one. */
+export function WorkoutRankList({ overall, exercises }: WorkoutRanks) {
+  return (
+    <View>
+      {overall && (
+        <Row name="Rank geral" level={overall} left={progressText(overall)} says={`Rank geral: ${overall.name}`} first />
+      )}
+      {exercises.map(({ exercise, rank, from }, i) => {
+        const { name } = exercise;
+        const first = i === 0 && !overall;
+        if (!rank) {
+          const why = exercise.equipment === 'body only' ? 'Peso corporal, não tem rank' : 'Não tem rank';
+          return <Row key={exercise.id} name={name} level={null} left={why} says={`${name}: não tem rank`} first={first} />;
+        }
+        const up = from === null ? null : from === 0 ? 'Primeiro rank' : `Subiu de ${STEP_NAMES[from]}`;
+        return (
+          <Row
+            key={exercise.id}
+            name={name}
+            level={rank.level}
+            left={up ?? markText(rank)}
+            news={up !== null}
+            right={nextText(rank)}
+            says={[`${name}: ${rank.level.name}`, up].filter(Boolean).join('. ')}
+            first={first}
+          />
+        );
+      })}
+    </View>
   );
 }
 

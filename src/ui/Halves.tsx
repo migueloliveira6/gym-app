@@ -78,8 +78,17 @@ function useEndSpace(tab: boolean): number {
   return tab ? dock : bottom + 24;
 }
 
+type HalvesScrollProps = {
+  bar: ReactNode;
+  top: ReactNode;
+  children: ReactNode;
+  tab?: boolean;
+  /** Pinned under what scrolls. */
+  footer?: ReactNode;
+};
+
 /** Two halves that scroll together. In a `tab`, leaves room for the dock and offers "Retomar". */
-export function HalvesScroll({ bar, top, children, tab = false }: { bar: ReactNode; top: ReactNode; children: ReactNode; tab?: boolean }) {
+export function HalvesScroll({ bar, top, children, tab = false, footer }: HalvesScrollProps) {
   const space = useEndSpace(tab);
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding">
@@ -88,11 +97,12 @@ export function HalvesScroll({ bar, top, children, tab = false }: { bar: ReactNo
         <View style={styles.behind} />
         <ScrollView contentContainerStyle={[styles.grow, styles.sage]} keyboardShouldPersistTaps="handled">
           <Column style={styles.top}>{top}</Column>
-          <View style={[styles.sheet, styles.grow, { paddingBottom: space }]}>
+          <View style={[styles.sheet, styles.grow, { paddingBottom: footer ? 8 : space }]}>
             <Column>{children}</Column>
           </View>
         </ScrollView>
       </View>
+      {footer && <Column style={{ paddingTop: 12, paddingBottom: space }}>{footer}</Column>}
       {tab && <ResumePill />}
     </KeyboardAvoidingView>
   );

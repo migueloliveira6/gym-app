@@ -1,24 +1,30 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useDb } from '@/db/DbContext';
 import type { WorkoutRecord } from '@/db/repos/workouts';
 import { estimateE1rm } from '@/domain/e1rm';
 import { formatKg } from '@/domain/format';
-import type { RankUp } from '@/domain/rankView';
-import { scoreOfStep, STEP_NAMES, stepOf } from '@/domain/ranks';
+import { STEP_NAMES } from '@/domain/ranks';
+import { workoutRanks } from '@/domain/rankView';
 import { useActiveWorkout } from '@/state/useActiveWorkout';
 import { Button } from '@/ui/controls';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
 import { count } from '@/ui/labels';
+import { RANKS_MISSING, WorkoutRankList } from '@/ui/Rank';
 import { Text } from '@/ui/Text';
-import { colors, levelColors } from '@/ui/theme';
+import { colors } from '@/ui/theme';
+import { useFocusData } from '@/ui/useFocusData';
 import { WorkoutStats } from '@/ui/WorkoutStats';
 
-/** End-of-workout summary, shown right after finishing. The best news is the headline. */
+/** End-of-workout summary, shown right after finishing. The best news is the headline, then the rank of each exercise. */
 export default function SummaryScreen() {
   const summary = useActiveWorkout((s) => s.lastSummary);
-  const ups = useActiveWorkout((s) => s.lastRankUps);
+  const db = useDb();
+  const workoutId = summary?.workoutId;
+  // Loaded on focus: whoever goes to the settings for a missing bodyweight finds the ranks on the way back.
+  const ranks = useFocusData(useCallback(async () => (workoutId ? workoutRanks(db, workoutId) : null), [db, workoutId]));
   const goHome = <Button label="Voltar ao início" onPress={() => router.replace('/')} />;
 
   if (!summary) {
@@ -30,31 +36,33 @@ export default function SummaryScreen() {
             Não há nenhum treino acabado de terminar.
           </Text>
         }
+        footer={goHome}
       >
-        {goHome}
+        {null}
       </HalvesScroll>
     );
   }
 
-  const [best, ...otherUps] = ups; // the overall rank comes first
+  const best = ranks?.status === 'ok' ? ranks.best : null;
   const { records } = summary;
   const finished = `${summary.name} terminado`;
   const plain = !best && records.length === 0;
+  const loading = ranks === null; // an instant, so the headline doesn't change in front of you
 
   return (
     <HalvesScroll
       bar={<TopBar title={plain ? 'Resumo' : finished} />}
       top={
         <View style={styles.top}>
-          {best && (
+          {!loading && best && (
             <>
               <Text size={17} weight={600} color={colors.sageMuted}>
                 {best.key === 'overall' ? 'Subiste a' : `${best.name} subiu a`}
               </Text>
-              <Headline size={60}>{STEP_NAMES[best.to]}</Headline>
+              <Headline size={52}>{STEP_NAMES[best.to]}</Headline>
             </>
           )}
-          {!best && !plain && (
+          {!loading && !best && !plain && (
             <>
               <Text size={17} weight={600} color={colors.sageMuted}>
                 Bateste
@@ -62,16 +70,22 @@ export default function SummaryScreen() {
               <Headline size={60}>{count(records.length, 'recorde', 'recordes')}</Headline>
             </>
           )}
-          {plain && <Headline size={44}>{finished}</Headline>}
+          {!loading && plain && <Headline size={44}>{finished}</Headline>}
           <WorkoutStats {...summary} />
         </View>
       }
+      footer={goHome}
     >
-      {otherUps.length > 0 && (
-        <Section title="Subidas de rank">
-          {otherUps.map((up) => (
-            <RankUpRow key={up.key} up={up} />
-          ))}
+      {ranks && (
+        <Section title="Ranks deste treino">
+          {ranks.status === 'ok' ? (
+            <WorkoutRankList {...ranks} />
+          ) : (
+            <>
+              <Text color={colors.textMuted}>{RANKS_MISSING[ranks.status]}</Text>
+              <Button label="Abrir definições" variant="secondary" onPress={() => router.push('/settings')} />
+            </>
+          )}
         </Section>
       )}
       <Section title="Recordes">
@@ -81,8 +95,6 @@ export default function SummaryScreen() {
           records.map((r) => <RecordRow key={`${r.setId}-${r.kind}`} record={r} />)
         )}
       </Section>
-      <View style={styles.space} />
-      {goHome}
     </HalvesScroll>
   );
 }
@@ -102,20 +114,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         {title}
       </Text>
       {children}
-    </View>
-  );
-}
-
-function RankUpRow({ up }: { up: RankUp }) {
-  return (
-    <View style={styles.row} accessible accessibilityLabel={`${up.name}: de ${STEP_NAMES[up.from]} para ${STEP_NAMES[up.to]}`}>
-      <Text weight={600} style={styles.rowText}>
-        {up.name}
-      </Text>
-      <Text color={colors.textMuted}>{`${STEP_NAMES[up.from]} →`}</Text>
-      <Text size={20} weight={800} color={levelColors[stepOf(scoreOfStep(up.to)).level]}>
-        {STEP_NAMES[up.to]}
-      </Text>
     </View>
   );
 }
@@ -146,5 +144,4 @@ const styles = StyleSheet.create({
   section: { gap: 10, paddingBottom: 24 },
   row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: colors.line },
   rowText: { flex: 1 },
-  space: { flexGrow: 1 },
 });
