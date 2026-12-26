@@ -50,20 +50,20 @@ describe('ranks tab', () => {
     expect(await screen.findByText('Escolhe a tabela dos ranks (homens ou mulheres) nas definições.')).toBeTruthy();
   });
 
-  test('shows the overall rank and each lift, with what is left for the next level', async () => {
+  test('shows the overall rank and each lift, with what is left for the next division', async () => {
     const db = await createSeededDb();
     await setBodyweight(db, '2026-06-01', 80);
     await setSetting(db, 'sex', 'male');
     await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[100, 1]]]]);
     await render(db, '/ranks');
 
-    expect(await screen.findByLabelText('Rank geral: Ouro')).toBeTruthy();
-    expect(screen.getByLabelText('Supino: Ouro')).toBeTruthy();
+    expect(await screen.findByLabelText('Rank geral: Ouro I')).toBeTruthy();
+    expect(screen.getByLabelText('Supino: Ouro I')).toBeTruthy();
     expect(screen.getByText('1RM 100 kg')).toBeTruthy();
-    expect(screen.getByText('faltam 40 kg para Platina')).toBeTruthy(); // 1.75 × 80 = 140
+    expect(screen.getByText('faltam 13,4 kg para Ouro II')).toBeTruthy(); // a third of the way from 100 to 140
     expect(screen.getByLabelText('Agachamento: Sem rank')).toBeTruthy();
-    expect(screen.getByLabelText('Supino: Ouro, Agachamento: Sem rank, Peso morto: Sem rank, Press militar: Sem rank, Remada com barra: Sem rank')).toBeTruthy(); // the pentagon
-    expect(screen.getByText('Bronze a partir de 60 kg')).toBeTruthy(); // 0.75 × 80
+    expect(screen.getByLabelText('Supino: Ouro I, Agachamento: Sem rank, Peso morto: Sem rank, Press militar: Sem rank, Remada com barra: Sem rank')).toBeTruthy(); // the pentagon
+    expect(screen.getByText('Bronze I a partir de 60 kg')).toBeTruthy(); // 0.75 × 80
     expect(screen.getByText(/Tabela aproximada/)).toBeTruthy();
   });
 });
@@ -140,11 +140,11 @@ describe('end-of-workout summary', () => {
   }
 
   test('a rank-up is the headline, and the others are listed', async () => {
-    await finishAfter({ weightKg: 100, reps: 1 }); // Ouro
+    await finishAfter({ weightKg: 100, reps: 1 }); // Ouro I
     expect(screen.getByText('Subiste a')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Ouro' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Ouro I' })).toBeTruthy();
     expect(screen.getByText('Subidas de rank')).toBeTruthy();
-    expect(screen.getByLabelText('Supino: de Prata para Ouro')).toBeTruthy();
+    expect(screen.getByLabelText('Supino: de Prata I para Ouro I')).toBeTruthy();
     expect(screen.queryByLabelText(/^Geral: /)).toBeNull(); // already the headline
   });
 

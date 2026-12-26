@@ -1,6 +1,9 @@
 export type Sex = 'male' | 'female';
 export type RankedKey = 'bench' | 'squat' | 'deadlift' | 'ohp' | 'row';
 
+/** Bodyweight multiples, one per level: [Bronze, Prata, Ouro, Platina, Diamante]. */
+export type Thresholds = [number, number, number, number, number];
+
 export const RANKED_KEYS: RankedKey[] = ['bench', 'squat', 'deadlift', 'ohp', 'row'];
 
 /** How each ranked lift is called in the app. */
@@ -19,7 +22,7 @@ export const RANKED_NAMES: Record<RankedKey, string> = {
  * APPROXIMATE starting values, loosely based on the common strength tables.
  * Tune them here: this is the only place they live. Each row must be strictly increasing.
  */
-export const STANDARDS: Record<Sex, Record<RankedKey, [number, number, number, number, number]>> = {
+export const STANDARDS: Record<Sex, Record<RankedKey, Thresholds>> = {
   male: {
     bench: [0.5, 0.75, 1.25, 1.75, 2.0],
     squat: [0.75, 1.25, 1.75, 2.5, 3.0],

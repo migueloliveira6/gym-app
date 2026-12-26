@@ -3,6 +3,7 @@ import { latestBodyweight, listBodyweight, setBodyweight } from '@/db/repos/body
 import { createExercise } from '@/db/repos/exercises';
 import { getSetting, setSetting } from '@/db/repos/settings';
 import { computeRanks, rankUps, type RanksView } from '@/domain/rankView';
+import { stepOf } from '@/domain/ranks';
 
 import { BENCH, createSeededDb, FLYES, logWorkout, SQUAT } from '../helpers/fixtures';
 
@@ -59,14 +60,15 @@ describe('bodyweight', () => {
 });
 
 describe('computeRanks', () => {
-  test('bench 100 × 1 at 80 kg (male) scores 3, and the overall rank is Ouro', async () => {
+  test('bench 100 × 1 at 80 kg (male) scores 3, and the overall rank is Ouro I', async () => {
     await ready();
     await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[100, 1]]]]);
     const view = await computeRanks(db);
 
     expect(view.status).toBe('ok');
-    expect(lift(view, 'bench')).toMatchObject({ name: 'Supino', e1rm: 100, ratio: 1.25, score: 3, level: { name: 'Ouro' } });
-    expect(view.status === 'ok' && view.overall).toMatchObject({ level: 3, name: 'Ouro' });
+    expect(lift(view, 'bench')).toMatchObject({ name: 'Supino', e1rm: 100, ratio: 1.25, score: 3, level: { level: 3, step: 7, name: 'Ouro I' } });
+    expect(lift(view, 'bench')?.nextTargetKg).toBe(113.4); // Ouro II: a third of the way from 1.25 to 1.75, × 80
+    expect(view.status === 'ok' && view.overall).toMatchObject({ level: 3, step: 7, name: 'Ouro I' });
   });
 
   test('without bodyweight: missing_bodyweight', async () => {
@@ -141,7 +143,7 @@ describe('computeRanks', () => {
 });
 
 describe('rankUps', () => {
-  test('returns only the levels that went up, overall first', async () => {
+  test('returns only the steps that went up, overall first', async () => {
     await ready();
     await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[60, 1]]], [SQUAT, [[100, 1]]]]);
     const before = await computeRanks(db);
@@ -149,19 +151,22 @@ describe('rankUps', () => {
       computeRanks(db),
     );
 
-    // bench 0.75 → 1.25 (Prata → Ouro); squat best stays 100; overall (2+2.0)/2 → (3+2.0)/2: 2 → 2
-    expect(rankUps(before, after)).toEqual([{ key: 'bench', from: 2, to: 3 }]);
+    // bench 0.75 → 1.25 (Prata I → Ouro I); squat best stays 100 (Prata I); overall score 2 → 2.5 (Prata I → Prata II)
+    expect(rankUps(before, after)).toEqual([
+      { key: 'overall', from: 4, to: 5 },
+      { key: 'bench', from: 4, to: 7 },
+    ]);
   });
 
   test('includes the overall rank when it goes up', () => {
     const view = (overall: number, bench: number): RanksView => ({
       status: 'ok',
-      overall: { level: overall as 0, name: '', progress: 0 },
-      lifts: [{ key: 'bench', name: 'Supino', e1rm: 1, ratio: 1, score: bench, level: { level: bench as 0, name: '', progress: 0 }, nextTargetKg: 1 }],
+      overall: stepOf(overall),
+      lifts: [{ key: 'bench', name: 'Supino', e1rm: 1, ratio: 1, score: bench, level: stepOf(bench), nextTargetKg: 1 }],
     });
     expect(rankUps(view(1, 1), view(2, 2))).toEqual([
-      { key: 'overall', from: 1, to: 2 },
-      { key: 'bench', from: 1, to: 2 },
+      { key: 'overall', from: 1, to: 4 },
+      { key: 'bench', from: 1, to: 4 },
     ]);
     expect(rankUps(view(2, 2), view(1, 1))).toEqual([]);
   });

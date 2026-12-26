@@ -6,7 +6,7 @@ import type { WorkoutRecord } from '@/db/repos/workouts';
 import { estimateE1rm } from '@/domain/e1rm';
 import { formatKg } from '@/domain/format';
 import type { RankUp } from '@/domain/rankView';
-import { LEVEL_NAMES } from '@/domain/ranks';
+import { scoreOfStep, STEP_NAMES, stepOf } from '@/domain/ranks';
 import { RANKED_NAMES } from '@/domain/standards';
 import { useActiveWorkout } from '@/state/useActiveWorkout';
 import { Button } from '@/ui/controls';
@@ -54,7 +54,7 @@ export default function SummaryScreen() {
               <Text size={17} weight={600} color={colors.sageMuted}>
                 {best.key === 'overall' ? 'Subiste a' : `${upName(best)} subiu a`}
               </Text>
-              <Headline size={84}>{LEVEL_NAMES[best.to]}</Headline>
+              <Headline size={60}>{STEP_NAMES[best.to]}</Headline>
             </>
           )}
           {!best && !plain && (
@@ -111,13 +111,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function RankUpRow({ up }: { up: RankUp }) {
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${upName(up)}: de ${LEVEL_NAMES[up.from]} para ${LEVEL_NAMES[up.to]}`}>
+    <View style={styles.row} accessible accessibilityLabel={`${upName(up)}: de ${STEP_NAMES[up.from]} para ${STEP_NAMES[up.to]}`}>
       <Text weight={600} style={styles.rowText}>
         {upName(up)}
       </Text>
-      <Text color={colors.textMuted}>{`${LEVEL_NAMES[up.from]} →`}</Text>
-      <Text size={20} weight={800} color={levelColors[up.to]}>
-        {LEVEL_NAMES[up.to]}
+      <Text color={colors.textMuted}>{`${STEP_NAMES[up.from]} →`}</Text>
+      <Text size={20} weight={800} color={levelColors[stepOf(scoreOfStep(up.to)).level]}>
+        {STEP_NAMES[up.to]}
       </Text>
     </View>
   );

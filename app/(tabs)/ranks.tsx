@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useDb } from '@/db/DbContext';
 import { formatKg } from '@/domain/format';
 import { computeRanks, type RankedLift } from '@/domain/rankView';
-import { LEVEL_NAMES, MAX_LEVEL, type LevelInfo } from '@/domain/ranks';
+import { MAX_STEP, STEP_NAMES, type StepInfo } from '@/domain/ranks';
 import { Button, IconButton } from '@/ui/controls';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
 import { RankPentagon } from '@/ui/RankPentagon';
@@ -82,18 +82,18 @@ export default function RanksScreen() {
   );
 }
 
-function progressText(level: LevelInfo) {
-  if (level.level === MAX_LEVEL) return 'Nível máximo';
-  return `${Math.floor(level.progress * 100)}% até ${LEVEL_NAMES[level.level + 1]}`;
+function progressText({ step, progress }: StepInfo) {
+  if (step === MAX_STEP) return 'Nível máximo';
+  return `${Math.floor(progress * 100)}% até ${STEP_NAMES[step + 1]}`;
 }
 
 function LiftRow({ lift, first }: { lift: RankedLift; first: boolean }) {
-  const next = LEVEL_NAMES[Math.min(MAX_LEVEL, lift.level.level + 1)];
+  const next = STEP_NAMES[Math.min(MAX_STEP, lift.level.step + 1)];
   let mark: string;
   let target: string;
   if (lift.e1rm === null) {
     mark = 'Sem séries de 1 a 12 reps';
-    target = `${LEVEL_NAMES[1]} a partir de ${formatKg(lift.nextTargetKg ?? 0)} kg`;
+    target = `${STEP_NAMES[1]} a partir de ${formatKg(lift.nextTargetKg ?? 0)} kg`;
   } else {
     mark = `1RM ${formatKg(lift.e1rm)} kg`;
     target =

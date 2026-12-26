@@ -1,4 +1,4 @@
-import { levelOf, liftScore, nextThresholdKg, overallScore } from '@/domain/ranks';
+import { kgForScore, levelOf, liftScore, MAX_STEP, nextThresholdKg, overallScore, scoreFor, scoreOfStep, STEP_NAMES, stepOf } from '@/domain/ranks';
 import { STANDARDS, type RankedKey, type Sex } from '@/domain/standards';
 
 describe('liftScore (bench, male, bodyweight 80)', () => {
@@ -47,6 +47,51 @@ describe('levelOf', () => {
       'Platina',
       'Diamante',
     ]);
+  });
+});
+
+describe('stepOf: three divisions in each level', () => {
+  test.each([
+    [0, 0, 'Sem rank', 0],
+    [0.5, 0, 'Sem rank', 0.5],
+    [1, 1, 'Bronze I', 0],
+    [1.5, 2, 'Bronze II', 0.5],
+    [2.5, 5, 'Prata II', 0.5],
+    [4.99, 12, 'Platina III', 0.97],
+    [5, 13, 'Diamante', 1],
+  ])('score %p is step %p, %s', (score, step, name, progress) => {
+    const result = stepOf(score);
+    expect(result).toMatchObject({ step, name, level: levelOf(score).level });
+    expect(result.progress).toBeCloseTo(progress, 5);
+  });
+
+  test('every step starts at its own score', () => {
+    expect(STEP_NAMES).toHaveLength(MAX_STEP + 1);
+    STEP_NAMES.forEach((name, step) => expect(stepOf(scoreOfStep(step))).toMatchObject({ step, name }));
+  });
+});
+
+describe('kgForScore', () => {
+  test('bench, male, 80 kg: Prata III starts at 86.7 kg', () => {
+    // two thirds of the way from 0.75 to 1.25: 1.08333 × 80 = 86.67
+    expect(kgForScore(STANDARDS.male.bench, scoreOfStep(6), 80)).toBe(86.7);
+  });
+
+  test('lifting the kilos shown always reaches the step, and 0.1 kg less never does', () => {
+    const wrong: string[] = [];
+    for (const table of Object.values(STANDARDS)) {
+      for (const [key, row] of Object.entries(table)) {
+        for (let bodyweight = 50; bodyweight <= 120; bodyweight += 0.7) {
+          for (let step = 1; step <= MAX_STEP; step++) {
+            const kg = kgForScore(row, scoreOfStep(step), bodyweight);
+            const reached = stepOf(scoreFor(row, kg, bodyweight)).step;
+            const before = stepOf(scoreFor(row, Math.round((kg - 0.1) * 10) / 10, bodyweight)).step;
+            if (reached < step || before >= step) wrong.push(`${key} ${bodyweight} ${STEP_NAMES[step]}: ${kg}`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });
 

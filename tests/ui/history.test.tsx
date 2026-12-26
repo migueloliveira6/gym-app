@@ -147,7 +147,7 @@ describe('exercise detail', () => {
     await setSetting(db, 'sex', 'male');
     await logWorkout(db, '2026-06-01T10:00:00Z', 'Push A', BENCH, [[100, 1]]);
     await render(db, `/exercise/${BENCH}`);
-    expect(await screen.findByText('Peito, Barra. Supino: Ouro')).toBeTruthy();
+    expect(await screen.findByText('Peito, Barra. Supino: Ouro I')).toBeTruthy();
   });
 
   test('an exercise never done says so', async () => {
