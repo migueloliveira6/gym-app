@@ -34,8 +34,8 @@ export function samplePlan(patch: Partial<CoachPlan> = {}): CoachPlan {
         {
           name: 'Dia A · Superior',
           exercises: [
-            { exerciseId: BENCH, targetSets: 3, targetReps: 10, repsMin: 6, restSeconds: 120, compound: true, weightKg: 60, why: 'Peito.' },
-            { exerciseId: FLYES, targetSets: 2, targetReps: 12, repsMin: 10, restSeconds: 90, compound: false, weightKg: null, why: 'Peito.' },
+            { exerciseId: BENCH, targetSets: 3, targetReps: 10, repsMin: 6, restSeconds: 120, muscle: 'chest', compound: true, weightKg: 60, why: 'Peito.' },
+            { exerciseId: FLYES, targetSets: 2, targetReps: 12, repsMin: 10, restSeconds: 90, muscle: 'chest', compound: false, weightKg: null, why: 'Peito.' },
           ],
         },
       ],

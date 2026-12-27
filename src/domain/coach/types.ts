@@ -48,6 +48,7 @@ export type PlanExercise = {
   targetReps: number;
   restSeconds: number;
   repsMin: number;
+  muscle: CoachMuscle;
   compound: boolean;
   /** Null: nothing to calculate it from. */
   weightKg: number | null;

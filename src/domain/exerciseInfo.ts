@@ -4,6 +4,7 @@ import source from '../../assets/exercises.json';
 export type ExerciseInfo = {
   /** Muscles that help, besides the main one. */
   secondaryMuscles: string[];
+  equipment: string | null;
   mechanic: 'compound' | 'isolation' | null;
   category: string;
 };
@@ -14,5 +15,5 @@ const byId = new Map(source.map((e) => [e.id, e]));
 export function exerciseInfo(id: string): ExerciseInfo | null {
   const found = byId.get(id);
   if (!found) return null;
-  return { secondaryMuscles: found.secondaryMuscles, mechanic: found.mechanic as ExerciseInfo['mechanic'], category: found.category };
+  return { secondaryMuscles: found.secondaryMuscles, equipment: found.equipment, mechanic: found.mechanic as ExerciseInfo['mechanic'], category: found.category };
 }
