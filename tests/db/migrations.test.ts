@@ -6,6 +6,7 @@ import { createMemoryDb, openMemoryDb } from '../helpers/memoryDb';
 
 const TABLES = [
   'bodyweight_log',
+  'coach_plans',
   'exercises',
   'routine_exercises',
   'routines',
@@ -35,7 +36,7 @@ const ENGINES: [string, () => Promise<Db>, () => Promise<Db>][] = [
 
 describe.each(ENGINES)('%s', (_engine, open, create) => {
   describe('migrate', () => {
-    test('creates the eight tables', async () => {
+    test('creates the nine tables', async () => {
       const db = await open();
       await migrate(db);
       const rows = await db.all<{ name: string }>(
@@ -44,11 +45,22 @@ describe.each(ENGINES)('%s', (_engine, open, create) => {
       expect(rows.map((r) => r.name)).toEqual(TABLES);
     });
 
-    test('running twice does not fail and leaves user_version = 1', async () => {
+    test('running twice does not fail and leaves user_version = 2', async () => {
       const db = await open();
       await migrate(db);
       await migrate(db);
-      expect(await userVersion(db)).toBe(1);
+      expect(await userVersion(db)).toBe(2);
+    });
+
+    test('a database of version 1 gains the coach plans and keeps its data', async () => {
+      const db = await open();
+      await migrate(db);
+      await db.run('DROP TABLE coach_plans');
+      await db.run('PRAGMA user_version = 1');
+      await insertWorkout(db, 'w1', '2026-06-01T11:00:00Z');
+      await migrate(db);
+      expect(await db.all('SELECT id FROM workouts')).toEqual([{ id: 'w1' }]);
+      expect(await db.all('SELECT id FROM coach_plans')).toEqual([]);
     });
 
     test('foreign keys are on: a set pointing at a missing workout exercise fails', async () => {

@@ -71,6 +71,17 @@ const MIGRATIONS: string[][] = [
     'CREATE INDEX workout_exercises_exercise ON workout_exercises (exercise_id)',
     'CREATE INDEX sets_workout_exercise ON sets (workout_exercise_id)',
   ],
+  // 2: the plans made by the Treinador
+  [
+    `CREATE TABLE coach_plans (
+      id TEXT PRIMARY KEY,
+      created_at TEXT NOT NULL,
+      inputs_json TEXT NOT NULL,
+      plan_json TEXT NOT NULL,
+      targets_json TEXT NOT NULL,
+      engine_version INTEGER NOT NULL
+    )`,
+  ],
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

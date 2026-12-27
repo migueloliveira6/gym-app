@@ -23,7 +23,11 @@ const SCHEMA: [table: string, columns: Record<string, ColumnType>][] = [
   ['sets', { id: 'text', workout_exercise_id: 'text', position: 'int', weight_kg: 'real', reps: 'int', is_warmup: 'int', completed_at: 'text?' }],
   ['bodyweight_log', { id: 'text', date: 'text', kg: 'real' }],
   ['settings', { key: 'text', value: 'text' }],
+  ['coach_plans', { id: 'text', created_at: 'text', inputs_json: 'text', plan_json: 'text', targets_json: 'text', engine_version: 'int' }],
 ];
+
+/** Tables that copies made by older versions of the app do not have: they import as empty. */
+const ADDED_LATER = ['coach_plans'];
 
 /** Settings that describe this moment, not the person's data. */
 const TRANSIENT_SETTINGS = ['rest_ends_at'];
@@ -58,6 +62,13 @@ function checkLimits(table: string, row: Record<string, string | number | null>)
   const within = (v: unknown, min: number, max: number) => typeof v === 'number' && v >= min && v <= max;
   if (table === 'sets' && !(within(row.weight_kg, 0, MAX_WEIGHT_KG) && within(row.reps, 0, MAX_REPS))) throw invalid();
   if (table === 'bodyweight_log' && !within(row.kg, MIN_BODYWEIGHT_KG, MAX_BODYWEIGHT_KG)) throw invalid();
+  if (table === 'coach_plans') {
+    try {
+      for (const column of ['inputs_json', 'plan_json', 'targets_json']) JSON.parse(row[column] as string);
+    } catch {
+      throw invalid();
+    }
+  }
 }
 
 /** Validates the whole file before touching the database. */
@@ -67,7 +78,7 @@ function parse(data: unknown): [table: string, columns: string[], rows: (string 
   if (version !== 1 || typeof tables !== 'object' || tables === null) throw invalid();
 
   return SCHEMA.map(([table, columnTypes]) => {
-    const rows = (tables as Record<string, unknown>)[table];
+    const rows = (tables as Record<string, unknown>)[table] ?? (ADDED_LATER.includes(table) ? [] : undefined);
     if (!Array.isArray(rows)) throw invalid();
     const columns = Object.keys(columnTypes);
     const values = rows.map((raw) => {

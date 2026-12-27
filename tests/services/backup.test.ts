@@ -1,5 +1,6 @@
 import type { Db } from '@/db/Db';
 import { setBodyweight } from '@/db/repos/bodyweight';
+import { latestCoachPlan, saveCoachPlan } from '@/db/repos/coachPlans';
 import { createExercise } from '@/db/repos/exercises';
 import { createRoutine } from '@/db/repos/routines';
 import { setSetting } from '@/db/repos/settings';
@@ -7,11 +8,12 @@ import { addExercise, addSet, completeSet, startWorkout } from '@/db/repos/worko
 import { exportBackup, exportCsv, importBackup, type BackupV1 } from '@/services/backup';
 import { startRest } from '@/services/restTimer';
 
+import { samplePlan } from '../helpers/coachPlan';
 import { resetFake } from '../helpers/fakeNotifications';
 import { BENCH, createSeededDb, logWorkout, SQUAT } from '../helpers/fixtures';
 import { createMemoryDb } from '../helpers/memoryDb';
 
-const TABLES = ['bodyweight_log', 'exercises', 'routine_exercises', 'routines', 'sets', 'settings', 'workout_exercises', 'workouts'];
+const TABLES = ['bodyweight_log', 'coach_plans', 'exercises', 'routine_exercises', 'routines', 'sets', 'settings', 'workout_exercises', 'workouts'];
 
 /** A database with something in every table. */
 async function populated(): Promise<Db> {
@@ -20,6 +22,7 @@ async function populated(): Promise<Db> {
   await logWorkout(db, '2026-06-01T10:00:00Z', [[BENCH, [[40, 10, { warmup: true }], [82.5, 5]]], [SQUAT, [[100, 5]]]], 'Push A');
   await setBodyweight(db, '2026-06-01', 80);
   await setSetting(db, 'sex', 'male');
+  await saveCoachPlan(db, samplePlan());
   return db;
 }
 
@@ -37,6 +40,27 @@ describe('exportBackup / importBackup', () => {
     const target = await createMemoryDb();
     await importBackup(target, clone(backup));
     expect((await exportBackup(target)).tables).toEqual(backup.tables);
+  });
+
+  test('a copy made before the coach existed still imports, with no plans', async () => {
+    const old = clone(await exportBackup(await populated()));
+    delete old.tables.coach_plans;
+
+    const target = await createSeededDb();
+    await saveCoachPlan(target, samplePlan());
+    await importBackup(target, old);
+    expect(await latestCoachPlan(target)).toBeNull();
+    expect((await exportBackup(target)).tables).toEqual({ ...old.tables, coach_plans: [] });
+  });
+
+  test('a plan that is not readable JSON is refused, nothing changes', async () => {
+    const target = await populated();
+    const before = await exportBackup(target);
+    const bad: BackupV1 = clone(before);
+    (bad.tables.coach_plans[0] as { plan_json: string }).plan_json = '{';
+
+    await expect(importBackup(target, bad)).rejects.toThrow('invalid_backup');
+    expect((await exportBackup(target)).tables).toEqual(before.tables);
   });
 
   test('importing replaces everything that was there', async () => {
