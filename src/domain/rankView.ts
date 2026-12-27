@@ -45,7 +45,7 @@ export type RanksView =
 type Body = { status: 'ok'; bodyweightKg: number; sex: Sex };
 
 /** Best e1RM of the valid sets, or null if none has one (all over 12 reps, or no sets). */
-function bestE1rm(sets: PerformedSet[]): number | null {
+export function bestE1rm(sets: PerformedSet[]): number | null {
   let best: number | null = null;
   for (const s of sets.filter(isValidSet)) {
     const e1rm = estimateE1rm(s.weightKg, s.reps);

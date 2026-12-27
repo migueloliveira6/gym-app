@@ -4,6 +4,7 @@ import { Alert, type AlertButton } from 'react-native';
 
 import type { Db } from '@/db/Db';
 import { DbProvider } from '@/db/DbContext';
+import { saveCoachPlan } from '@/db/repos/coachPlans';
 import { createRoutine } from '@/db/repos/routines';
 import * as workoutsRepo from '@/db/repos/workouts';
 import { getActiveWorkout, startWorkout } from '@/db/repos/workouts';
@@ -13,6 +14,7 @@ import HomeScreen from '../../app/(tabs)/index';
 import SummaryScreen from '../../app/summary';
 import WorkoutScreen from '../../app/workout/[id]';
 import AllExercisesScreen from '../../app/workout/all';
+import { samplePlan } from '../helpers/coachPlan';
 import { BENCH, createSeededDb, daysAgo, FLYES, logWorkout, PULLUPS, SQUAT } from '../helpers/fixtures';
 import { fake, resetFake } from '../helpers/fakeNotifications';
 
@@ -565,4 +567,30 @@ describe('rest timer', () => {
     await screen.findByRole('button', { name: 'Terminar treino' });
     await waitFor(() => expect(fake.events.slice(0, 2)).toEqual(['channel:rest', 'request']));
   });
+});
+
+test('a weight the coach decided after the last time comes suggested, says so, and is only saved with ✓', async () => {
+  const db = await createSeededDb();
+  await logWorkout(db, daysAgo(3), [[BENCH, [[55, 10], [55, 10]]], [FLYES, [[12, 12]]]]);
+  const routineId = await createRoutine(db, {
+    name: 'Treinador: Dia A · Superior',
+    items: [BENCH, FLYES].map((exerciseId) => ({ exerciseId, targetSets: 3, targetReps: 10, restSeconds: 120 })),
+  });
+  const plan = samplePlan({ createdAt: daysAgo(1) }); // bench at 60 kg, flyes without a weight
+  plan.training.routineIds = [routineId];
+  await saveCoachPlan(db, plan);
+
+  await render(db, `/workout/${await startWorkout(db, { routineId, now: new Date().toISOString() })}`);
+  await screen.findByRole('button', { name: /^Usar peso do Treinador, série 1/ });
+  const title = `série 1, ${(await getActiveWorkout(db))!.exercises[0].exerciseName}`;
+  expect(values('kg', title)).toBe('60');
+  expect(values('Reps', title)).toBe('10');
+  expect((await firstSet(db)).weightKg).toBe(0);
+  await press(`Concluir ${title}`);
+  await waitFor(async () => expect((await savedSets(db))[0]).toEqual([60, 10, true]));
+
+  // The other exercise has no weight from the coach: it goes on from last time.
+  await skipRest();
+  await press('Exercício seguinte');
+  await screen.findByRole('button', { name: /^Usar anterior, série 1/ });
 });

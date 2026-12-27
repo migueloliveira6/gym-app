@@ -27,6 +27,8 @@ export type Suggestion = { why: string } & (
   | { kind: 'weigh_in' }
   | { kind: 'weight'; exerciseId: string; fromKg: number; toKg: number }
 );
+/** The ones with a yes or no. */
+export type Answerable = Exclude<Suggestion, { kind: 'weigh_in' }>;
 type Of<Kind extends Suggestion['kind']> = Extract<Suggestion, { kind: Kind }>;
 
 const WORKOUTS_IN_A_ROW = 2;
@@ -149,7 +151,7 @@ export function acceptSuggestion(plan: CoachPlan, suggestion: Of<'weight' | 'cal
 }
 
 /** The plan as it was, remembering the answer so the same thing is not asked again right away. */
-export function rejectSuggestion(plan: CoachPlan, suggestion: Of<'weight' | 'calories' | 'days'>, now: string): CoachPlan {
+export function rejectSuggestion(plan: CoachPlan, suggestion: Answerable, now: string): CoachPlan {
   if (suggestion.kind === 'weight') return withWeight(plan, suggestion.exerciseId, suggestion.fromKg, now);
   if (suggestion.kind === 'days') return { ...plan, training: { ...plan.training, daysRejectedAt: now } };
   return { ...plan, targets: plan.targets && { ...plan.targets, since: now } };

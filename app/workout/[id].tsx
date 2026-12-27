@@ -43,6 +43,7 @@ export default function WorkoutScreen() {
   const actions = store.getState();
   const workout = useActiveWorkout((s) => s.workout);
   const previous = useActiveWorkout((s) => s.previous);
+  const coached = useActiveWorkout((s) => s.coached);
   const chosen = useActiveWorkout((s) => s.chosen);
   const restEndsAt = useActiveWorkout((s) => s.restEndsAt);
   const restLeft = useRestLeft(restEndsAt);
@@ -151,6 +152,7 @@ export default function WorkoutScreen() {
             exercise={exercise}
             set={set}
             previous={previous[exercise.exerciseId] ?? []}
+            coached={coached.includes(exercise.exerciseId)}
             onPrevious={goTo(exercises[index - 1])}
             onNext={goTo(exercises[index + 1])}
             onContinue={() => actions.choose(null)}

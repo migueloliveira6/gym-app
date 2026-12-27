@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Db } from '@/db/Db';
 import * as repo from '@/db/repos/workouts';
 import type { ActiveWorkout, WorkoutSummary } from '@/db/repos/workouts';
+import { coachSets } from '@/domain/coach/coach';
 import * as rest from '@/services/restTimer';
 
 type Previous = { weightKg: number; reps: number }[];
@@ -15,6 +16,8 @@ export type ActiveWorkoutState = {
   workout: ActiveWorkout | null;
   /** Last finished session's valid sets, by exercise id (the "Anterior" column). */
   previous: Record<string, Previous>;
+  /** The exercises where `previous` is what the coach suggests instead, because it is newer. */
+  coached: string[];
   /** Summary of the workout just finished, for the end-of-workout screen. */
   lastSummary: WorkoutSummary | null;
   /** When the rest in progress ends (ms since epoch); null when not resting. */
@@ -55,11 +58,12 @@ export function createActiveWorkoutStore(
     /** Re-reads the workout (and any missing "Anterior" data) and publishes both in one update. */
     async function refresh(resetPrevious = false, extra: Partial<ActiveWorkoutState> = {}) {
       const workout = await repo.getActiveWorkout(db);
-      const previous = resetPrevious ? {} : { ...get().previous };
+      const previous = resetPrevious ? await coachSets(db, workout?.routineId ?? null) : { ...get().previous };
+      const coached = resetPrevious ? Object.keys(previous) : get().coached;
       for (const e of workout?.exercises ?? []) {
         if (!(e.exerciseId in previous)) previous[e.exerciseId] = await repo.lastPerformance(db, e.exerciseId, workout!.startedAt);
       }
-      set({ workout, previous, ...extra });
+      set({ workout, previous, coached, ...extra });
     }
 
     /** Runs a database change, then reloads. */
@@ -84,6 +88,7 @@ export function createActiveWorkoutStore(
     return {
       workout: null,
       previous: {},
+      coached: [],
       lastSummary: null,
       restEndsAt: null,
       chosen: null,

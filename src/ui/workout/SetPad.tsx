@@ -38,6 +38,7 @@ export function SetPad({
   exercise,
   set,
   previous,
+  coached,
   onPrevious,
   onNext,
   onContinue,
@@ -46,6 +47,8 @@ export function SetPad({
   set: ActiveSet;
   /** Last session's working sets of this exercise. */
   previous: Values[];
+  /** `previous` is what the coach suggests, not last time. */
+  coached: boolean;
   /** To the exercise before / after; undefined at the ends. */
   onPrevious?: () => void;
   onNext?: () => void;
@@ -152,9 +155,9 @@ export function SetPad({
         )}
         {done && <TextButton label="Continuar" onPress={onContinue} />}
         {!message && lastTime && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Usar anterior, ${where}`} onPress={copyLastTime} style={styles.lastTime}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Usar ${coached ? 'peso do Treinador' : 'anterior'}, ${where}`} onPress={copyLastTime} style={styles.lastTime}>
             <Text size={15} color={colors.textMuted}>
-              da última vez{' '}
+              {coached ? 'Treinador' : 'da última vez'}{' '}
               <Text size={15} weight={600} tabular>
                 {`${formatKg(lastTime.weightKg)} kg × ${lastTime.reps}`}
               </Text>
