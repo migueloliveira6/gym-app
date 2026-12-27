@@ -13,6 +13,8 @@ const PRIORITY_SETS: Record<Experience, number> = { beginner: 2, intermediate: 3
 /** These get half: no compound exercise needs them to be strong. */
 const SMALL: CoachMuscle[] = ['calves', 'abdominals'];
 
+/** A day of a split needs exercises for at least this many slots, or the week is all full body. */
+const MIN_SLOTS = 3;
 const USUAL_SETS = 4;
 const MAX_SETS = 5;
 
@@ -86,7 +88,11 @@ function shareSets(places: Place[], { goal, experience, priorities }: CoachInput
     const turn = (p: Place) => mine.filter((other) => other.day === p.day).indexOf(p);
     mine.sort((a, b) => turn(a) - turn(b) || a.day - b.day);
     const days = new Set(mine.map((p) => p.day)).size;
-    const used = mine.slice(0, Math.max(Math.ceil(sets / USUAL_SETS), Math.min(days, Math.floor(sets / 2))));
+    let exercises = Math.max(Math.ceil(sets / USUAL_SETS), Math.min(days, Math.floor(sets / 2)));
+    // The same number on each day, when that leaves at least 3 sets in each exercise.
+    const even = Math.ceil(exercises / days) * days;
+    if (sets / even >= 3) exercises = even;
+    const used = mine.slice(0, exercises);
     for (; sets > 0 && used.some((p) => p.sets < MAX_SETS); sets--) used.reduce((least, p) => (p.sets < least.sets ? p : least)).sets++;
   }
 }
@@ -127,10 +133,12 @@ export function buildTraining(
     SLOTS[slot].candidates.filter((c) => EQUIPMENT[gear].includes(equipmentOf(c.id)) && !c.notFor.includes(gear) && !unavailable.includes(c.id));
   const spares = (c: Candidate) => !c.loads.some((zone) => avoid.includes(zone));
 
-  const week = WEEKS[inputs.days];
+  const split = WEEKS[inputs.days];
+  const enough = split.every(([, slots]) => slots.filter((slot) => possible(slot).some(spares)).length >= MIN_SLOTS);
+  const week = enough ? split : split.map((_, day) => WEEKS[2][day % 2]);
   const places = week.flatMap(([, slots], day) =>
-    // Isolation slots a second time, at the end: a muscle may need two of them in a day.
-    [...slots, ...slots.filter((s) => !SLOTS[s].compound)]
+    // Isolation slots a second time, at the end: a muscle may need two of them in a day. The glutes have only one slot, too.
+    [...slots, ...slots.filter((s) => !SLOTS[s].compound || s === 'hipThrust')]
       .filter((slot, i, all) => possible(slot).filter(spares).length > all.slice(0, i).filter((s) => s === slot).length)
       .map((slot): Place => ({ day, slot, sets: 0 })),
   );
@@ -190,6 +198,7 @@ export function buildTraining(
   const names = (muscles: CoachMuscle[]) => muscles.map((m) => MUSCLE_NAMES[m]).join(', ');
   const cut = setsBefore - sum(used.map((p) => p.sets));
   const notes: string[] = [];
+  if (!enough) notes.push('Com este equipamento e as zonas a evitar não há exercícios que cheguem para dividir os músculos, por isso todos os dias são de corpo inteiro.');
   if (cut > 0) {
     const without = lost.length ? ` Ficaram sem exercício próprio: ${names(lost)}.` : '';
     notes.push(`Para caber em ${minutes} minutos, cortei ${cut} séries por semana.${without} Com mais minutos ou mais dias, voltam.`);

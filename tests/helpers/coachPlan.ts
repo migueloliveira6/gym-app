@@ -44,7 +44,7 @@ export function samplePlan(patch: Partial<CoachPlan> = {}): CoachPlan {
       since: createdAt,
       routineIds: [],
     },
-    nutrition: { meals: [], notes: [] },
+    nutrition: { why: [], meals: [], notes: [] },
     targets: { kcal: 2800, proteinG: 144, fatG: 78, carbsG: 380, since: createdAt },
     ...patch,
   };

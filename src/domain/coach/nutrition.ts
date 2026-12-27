@@ -1,4 +1,5 @@
 import FOODS from '../../../assets/foods.json';
+import { formatKg, formatVolume } from '../format';
 import type { Sex } from '../standards';
 import { MEALS } from './meals';
 import type { Activity, CoachInputs, Goal, Macros, MealOption, NutritionPlan } from './types';
@@ -39,14 +40,20 @@ export function basalRate({ sex, bodyweightKg, heightCm, age }: CoachInputs): nu
   return 10 * bodyweightKg + 6.25 * heightCm - 5 * age + (sex === 'male' ? 5 : -161);
 }
 
+/** The kcal a day that keep the weight. */
+const maintenanceRate = (inputs: CoachInputs) => basalRate(inputs) * (ACTIVITY[inputs.activity] + TRAINING_DAY * inputs.days);
+
+/** Wants to lose fat, but is already too light: gets no deficit. */
+const tooLight = (inputs: CoachInputs) => inputs.goal === 'fat_loss' && bmi(inputs) < HEALTHY_BMI;
+
 /** The day's targets; null under 18. */
 export function nutritionTargets(inputs: CoachInputs): Macros | null {
-  const { sex, age, goal, activity, days, bodyweightKg, heightCm, kcalAdjust } = inputs;
+  const { sex, age, goal, bodyweightKg, heightCm, kcalAdjust } = inputs;
   if (age < MIN_AGE) return null;
 
-  const maintenance = basalRate(inputs) * (ACTIVITY[activity] + TRAINING_DAY * days);
-  let change = maintenance * GOAL_CHANGE[goal];
-  if (goal === 'fat_loss') change = bmi(inputs) < HEALTHY_BMI ? 0 : Math.max(change, -MAX_DEFICIT_PER_KG * bodyweightKg);
+  const maintenance = maintenanceRate(inputs);
+  let change = tooLight(inputs) ? 0 : maintenance * GOAL_CHANGE[goal];
+  if (goal === 'fat_loss') change = Math.max(change, -MAX_DEFICIT_PER_KG * bodyweightKg);
 
   // Fat tissue does not need protein: above a BMI of 30 the weight at 30 is what counts.
   const weight = Math.min(bodyweightKg, HIGH_BMI * (heightCm / 100) ** 2);
@@ -56,6 +63,30 @@ export function nutritionTargets(inputs: CoachInputs): Macros | null {
   const kcal = Math.max(floor, Math.round((maintenance + change + kcalAdjust) / 10) * 10);
   const fatG = Math.max(minFatG, Math.round((kcal * FAT_SHARE) / 9));
   return { kcal, proteinG, fatG, carbsG: Math.max(0, Math.round((kcal - 4 * proteinG - 9 * fatG) / 4)) };
+}
+
+const to10 = (kcal: number) => formatVolume(Math.round(kcal / 10) * 10);
+
+/** Where the targets come from, in a line each. */
+function explain(inputs: CoachInputs, { kcal, proteinG, fatG, carbsG }: Macros): string[] {
+  const { sex, goal, days, kcalAdjust } = inputs;
+  const change = `${Math.abs(GOAL_CHANGE[goal]) * 100} %`;
+  const goalWhy: Record<Goal, string> = {
+    muscle: `Para ganhar massa somei ${change}.`,
+    fat_loss: `Para perder gordura tirei até ${change}, sem passar de 1 % do teu peso por semana.`,
+    strength: 'Para ganhar força comes o que gastas.',
+    maintain: 'Para manter comes o que gastas.',
+  };
+  let calories = `Calorias: em repouso gastas cerca de ${to10(basalRate(inputs))} kcal, e com a tua atividade e ${days} treinos por semana cerca de ${to10(maintenanceRate(inputs))}. `;
+  calories += tooLight(inputs) ? 'Não cortei, porque o teu peso já está abaixo do saudável.' : goalWhy[goal];
+  if (kcalAdjust) calories += ` Inclui ${kcalAdjust > 0 ? '+' : '−'}${Math.abs(kcalAdjust)} kcal que aceitaste pelas tuas pesagens.`;
+  if (kcal === KCAL_FLOOR[sex]) calories += ` Ficou no mínimo de ${formatVolume(kcal)} kcal, que nunca passo para baixo.`;
+  return [
+    calories,
+    `Proteína: ${proteinG} g, ${formatKg(PROTEIN_PER_KG[goal])} g por kg de peso, para construir e segurar músculo.`,
+    `Gordura: ${fatG} g, cerca de um quarto das calorias e nunca menos de ${formatKg(FAT_PER_KG)} g por kg, para as hormonas e as vitaminas.`,
+    `Hidratos: ${carbsG} g, o que sobra das calorias. São a energia dos treinos.`,
+  ];
 }
 
 export type Food = (typeof FOODS)[number];
@@ -112,10 +143,11 @@ function weigh(target: Macros, margin: { kcal: number; protein: number }, fixed:
 /** The day's meals, each with 2 options that reach the same target, so any mix of them adds up. */
 export function buildMeals(inputs: CoachInputs, targets: Macros | null): NutritionPlan {
   if (!targets) {
-    return { meals: [], notes: ['Com menos de 18 anos não faço plano de nutrição: o corpo ainda está a crescer. Fala com um profissional, médico ou nutricionista.'] };
+    return { why: [], meals: [], notes: ['Com menos de 18 anos não faço plano de nutrição: o corpo ainda está a crescer. Fala com um profissional, médico ou nutricionista.'] };
   }
+  const why = explain(inputs, targets);
   const notes: string[] = [];
-  if (inputs.goal === 'fat_loss' && bmi(inputs) < HEALTHY_BMI) {
+  if (tooLight(inputs)) {
     notes.push('O teu peso já está abaixo do saudável para a tua altura, por isso não cortei calorias. Fala com um profissional antes de tentares perder mais.');
   }
   if (inputs.restrictions.some((r) => r === 'gluten_free' || r === 'lactose_free')) {
@@ -172,9 +204,9 @@ export function buildMeals(inputs: CoachInputs, targets: Macros | null): Nutriti
   });
 
   if (meals.some((m) => m.options.length === 0)) {
-    return { meals: [], notes: [...notes, 'Não consegui montar refeições que somem os teus alvos. Exclui menos alimentos ou muda o número de refeições.'] };
+    return { why, meals: [], notes: [...notes, 'Não consegui montar refeições que somem os teus alvos. Exclui menos alimentos ou muda o número de refeições.'] };
   }
   const short = meals.filter((m) => m.options.length < OPTIONS).map((m) => m.name.toLowerCase());
   if (short.length) notes.push(`Com estas restrições só encontrei uma alternativa para: ${short.join(', ')}.`);
-  return { meals, notes };
+  return { why, meals, notes };
 }

@@ -212,3 +212,24 @@ describe('starting weights', () => {
     expect(all.filter((e) => e.exerciseId !== 'Barbell_Squat').every((e) => e.weightKg === null)).toBe(true);
   });
 });
+
+test.each([5, 6])('only the body, %i days: a "Puxar" day would have one exercise, so every day is full body, and it says so', (days) => {
+  const plan = buildTraining({ ...INPUTS, gear: 'bodyweight', days });
+  expect(plan.days).toHaveLength(days);
+  expect(plan.days.every((d) => d.name.endsWith('Corpo inteiro') && d.exercises.length >= 3)).toBe(true);
+  expect(plan.notes.join()).toMatch(/todos os dias são de corpo inteiro/);
+});
+
+test('whatever hurts and whatever there is to train with, no day is nearly empty', () => {
+  const zones = ['shoulders', 'lower_back', 'knees', 'wrists'] as const;
+  const empty: string[] = [];
+  for (const gear of ['gym', 'dumbbells', 'bodyweight'] as const)
+    for (let mask = 0; mask < 16; mask++)
+      for (const days of [2, 3, 4, 5, 6])
+        for (const minutes of [30, 60]) {
+          const avoid = zones.filter((_, i) => mask & (1 << i));
+          const { days: week } = buildTraining({ ...INPUTS, gear, avoid, days, minutes, goal: 'strength' });
+          if (week.some((d) => d.exercises.length < (gear === 'bodyweight' ? 1 : 2))) empty.push(`${gear}, ${avoid.join('+')}, ${days} days, ${minutes} min: ${week.map((d) => d.exercises.length)}`);
+        }
+  expect(empty).toEqual([]);
+});

@@ -114,6 +114,26 @@ describe('targets', () => {
   });
 });
 
+describe('the numbers are explained', () => {
+  const why = (patch: Partial<CoachInputs> = {}) => plan(patch).why.join('\n');
+
+  test('from the resting rate to the target, and one line for each macro', () => {
+    const lines = plan({ activity: 'moderate' }).why;
+    expect(lines).toHaveLength(4);
+    expect(lines[0].replace(/\u00a0/g, ' ')).toBe(
+      'Calorias: em repouso gastas cerca de 1 810 kcal, e com a tua atividade e 4 treinos por semana cerca de 2 980. Para ganhar massa somei 10 %.',
+    );
+    expect(lines[1]).toContain('1,8 g por kg');
+  });
+
+  test('says when the floor, the scale or a low weight changed the numbers', () => {
+    expect(why({ kcalAdjust: -100 })).toMatch(/−100 kcal/);
+    expect(why()).not.toMatch(/pesagens/);
+    expect(why({ sex: 'female', bodyweightKg: 45, heightCm: 150, age: 60, activity: 'sedentary', days: 2, goal: 'fat_loss' })).toMatch(/mínimo de 1\u00a0200 kcal/);
+    expect(why({ goal: 'fat_loss', bodyweightKg: 55 })).toMatch(/Não cortei/);
+  });
+});
+
 describe('meals', () => {
   test.each([
     [3, ['Pequeno-almoço', 'Almoço', 'Jantar']],

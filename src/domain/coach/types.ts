@@ -80,7 +80,8 @@ export type Targets = Macros & { since: string };
 /** The food's name is copied, so an old plan reads the same if the table changes. */
 export type MealOption = Macros & { items: { name: string; grams: number }[] };
 export type Meal = { name: string; options: MealOption[] };
-export type NutritionPlan = { meals: Meal[]; notes: string[] };
+/** `why`: where the targets come from, a line each. */
+export type NutritionPlan = { why: string[]; meals: Meal[]; notes: string[] };
 
 export type CoachPlan = {
   id: string;
