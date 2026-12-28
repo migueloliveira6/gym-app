@@ -95,7 +95,7 @@ function bodyweight({ inputs, targets }: CoachPlan, { today, weighIns }: Logbook
   const kcal = nutritionTargets({ ...inputs, kcalAdjust: inputs.kcalAdjust + delta })!.kcal;
   if (delta < 0 && kcal >= targets.kcal) return null; // already at the floor
 
-  const percent = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatKg(Math.abs(Math.round(n * 100) / 100))} %`;
+  const percent = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatKg(Math.abs(Math.round(n * 100) / 100))}\u00a0%`;
   return {
     kind: 'calories',
     delta,
@@ -124,8 +124,9 @@ function progression({ training }: CoachPlan, { sessions }: Logbook): Of<'weight
     }
     if (last.every((s) => s.sets.some((x) => x.reps < e.repsMin))) {
       const all = last.every((s) => s.sets.every((x) => x.reps < e.repsMin));
-      const lower = Math.floor((fromKg * (all ? 0.9 : 0.95)) / step) * step;
-      const toKg = Math.min(lower, fromKg - step);
+      // Every set: as close to 10 % less as the plates allow. Some set: to 5 %. Always at least one step.
+      const steps = all ? Math.max(1, Math.floor(fromKg / (10 * step))) : Math.ceil(fromKg / (20 * step));
+      const toKg = fromKg - steps * step;
       if (toKg <= 0) return [];
       const why = `Nos últimos dois treinos ficaste abaixo das ${e.repsMin} repetições ${all ? 'em todas as séries' : 'em alguma série'}. Com menos peso voltas a progredir.`;
       return [{ kind: 'weight', exerciseId: e.exerciseId, fromKg, toKg, why }];

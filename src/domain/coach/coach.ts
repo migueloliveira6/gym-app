@@ -4,7 +4,7 @@ import { latestBodyweight, listBodyweight } from '@/db/repos/bodyweight';
 import { latestCoachPlan, saveCoachPlan } from '@/db/repos/coachPlans';
 import { listExercises } from '@/db/repos/exercises';
 import { exerciseSessions, lastDoneByExercise, setsByExercise, trainingDays } from '@/db/repos/history';
-import { createRoutine } from '@/db/repos/routines';
+import { createRoutine, listRoutines } from '@/db/repos/routines';
 import { getSetting } from '@/db/repos/settings';
 
 import { toLisbonDate } from '../dates';
@@ -131,10 +131,15 @@ export async function varyExercises(db: Db, plan: CoachPlan, now: string): Promi
 /** Adds one routine for each day (the caller confirms first). Never touches the routines already there. */
 export async function createRoutines(db: Db, plan: CoachPlan): Promise<CoachPlan> {
   return db.transaction(async () => {
+    // The routines of an older plan stay: these get a number ("Treinador 2: Dia A · Superior").
+    const taken = (await listRoutines(db)).map((r) => r.name);
+    let prefix = 'Treinador';
+    for (let n = 2; taken.some((name) => name.startsWith(`${prefix}: `)); n++) prefix = `Treinador ${n}`;
+
     const routineIds: string[] = [];
     for (const { name, exercises } of plan.training.days) {
       const items = exercises.map(({ exerciseId, targetSets, targetReps, restSeconds }) => ({ exerciseId, targetSets, targetReps, restSeconds }));
-      routineIds.push(await createRoutine(db, { name: `Treinador: ${name}`, items }));
+      routineIds.push(await createRoutine(db, { name: `${prefix}: ${name}`, items }));
     }
     const linked = { ...plan, training: { ...plan.training, routineIds } };
     await saveCoachPlan(db, linked);

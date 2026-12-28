@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { NutritionPlan } from '@/domain/coach/types';
+import { formatVolume } from '@/domain/format';
 
 import { Text } from '../Text';
 import { colors } from '../theme';
@@ -19,7 +20,7 @@ export function NutritionPart({ nutrition: { why, meals, notes } }: { nutrition:
       <Notes notes={notes} />
       <View style={styles.list}>
         {meals.map(({ name, options }) => (
-          <Fold key={name} title={name} summary={`cerca de ${options[0].kcal} kcal, ${options[0].proteinG} g de proteína`} open={open === name} onToggle={toggle(name)}>
+          <Fold key={name} title={name} summary={`cerca de ${formatVolume(options[0].kcal)} kcal, ${options[0].proteinG} g de proteína`} open={open === name} onToggle={toggle(name)}>
             {options.map((option, i) => (
               <View key={i} style={styles.option}>
                 <Text size={14} weight={700} color={colors.sage}>

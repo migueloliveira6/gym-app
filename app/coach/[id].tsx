@@ -18,12 +18,19 @@ import { TrainingPart } from '@/ui/coach/TrainingPart';
 import { Button, IconButton, Segmented } from '@/ui/controls';
 import { goBack } from '@/ui/goBack';
 import { HalvesScroll, TopBar } from '@/ui/Halves';
+import { count } from '@/ui/labels';
 import { Menu, type MenuItem } from '@/ui/Menu';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/theme';
 import { useFocusData } from '@/ui/useFocusData';
 
 const now = () => new Date().toISOString();
+
+type Tab = 'week' | 'training' | 'nutrition';
+const PLAN_TABS: [Tab, string][] = [
+  ['training', 'Treino'],
+  ['nutrition', 'Nutrição'],
+];
 
 /** The plan with this id, or the one being followed for "current". */
 async function loadPlan(db: Db, id: string) {
@@ -43,12 +50,12 @@ async function loadPlan(db: Db, id: string) {
 
 /** A plan of the coach. The one being followed can change; the older ones are only to read. */
 export default function PlanScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; tab?: string }>();
+  const { id } = params;
   const db = useDb();
   const [version, setVersion] = useState(0); // goes up to read the plan again
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const data = useFocusData(useCallback(() => loadPlan(db, id), [db, id, version]));
-  const [tab, setTab] = useState('training');
   const [menu, setMenu] = useState(false);
   const busy = useRef(false);
 
@@ -56,6 +63,7 @@ export default function PlanScreen() {
   if (!data.plan) return <Redirect href={id === 'current' ? '/coach/questions' : '/'} />;
   const { plan, current, hasOlder, names, suggestions, hasRoutines } = data;
   const { inputs, training, nutrition, targets } = plan;
+  const tab: Tab = params.tab === 'week' && current ? 'week' : params.tab === 'nutrition' ? 'nutrition' : 'training';
 
   /** One change at a time: two quick taps are one. */
   async function change(write: () => Promise<unknown>) {
@@ -105,6 +113,15 @@ export default function PlanScreen() {
   if (current && hasOlder) items.unshift({ label: 'Planos anteriores', onPress: () => router.push('/coach/plans') });
   if (current) items.unshift({ label: 'Responder outra vez', hint: 'Faz um plano novo', onPress: () => router.push('/coach/questions') });
 
+  const [title, subtitle] = {
+    week: suggestions.length
+      ? [count(suggestions.length, 'sugestão', 'sugestões'), 'Pelo que registaste. Nada muda sem tu aceitares.']
+      : ['Nada a mudar', 'Continua a registar os treinos e o peso. As sugestões aparecem aqui.'],
+    training: [`${inputs.days}\u00a0dias por semana, ${inputs.minutes}\u00a0min`, `Objetivo: ${goalLabel(inputs.goal).toLowerCase()}`],
+    nutrition: targets
+      ? [`${formatVolume(targets.kcal)} kcal por dia`, `${targets.proteinG} g de proteína, ${targets.carbsG} g de hidratos e ${targets.fatG} g de gordura`]
+      : ['Sem plano de nutrição', `Objetivo: ${goalLabel(inputs.goal).toLowerCase()}`],
+  }[tab];
   const offerRoutines = current && !hasRoutines && tab === 'training';
   return (
     <>
@@ -119,17 +136,9 @@ export default function PlanScreen() {
         top={
           <View style={styles.top}>
             <Text size={33} weight={800} color={colors.ink}>
-              {tab === 'training'
-                ? `${inputs.days} dias por semana, ${inputs.minutes} min`
-                : targets
-                  ? `${formatVolume(targets.kcal)} kcal por dia`
-                  : 'Sem plano de nutrição'}
+              {title}
             </Text>
-            <Text color={colors.sageMuted}>
-              {tab === 'training' || !targets
-                ? `Objetivo: ${goalLabel(inputs.goal).toLowerCase()}`
-                : `${targets.proteinG} g de proteína, ${targets.carbsG} g de hidratos e ${targets.fatG} g de gordura`}
-            </Text>
+            <Text color={colors.sageMuted}>{subtitle}</Text>
             <Text size={14} color={colors.sageMuted}>
               {DISCLAIMER}
             </Text>
@@ -137,41 +146,28 @@ export default function PlanScreen() {
         }
         footer={offerRoutines && <Button label="Criar rotinas" icon="plus" onPress={confirmRoutines} />}
       >
-        {current && (
+        <View style={styles.tabs}>
+          <Segmented label="Parte do plano" options={current ? [...PLAN_TABS, ['week', 'Semana']] : PLAN_TABS} value={tab} onChange={(key) => router.setParams({ tab: key })} />
+        </View>
+        {tab === 'week' && (
           <View style={styles.week}>
-            {suggestions.length > 0 ? (
-              <>
-                <Text size={20} weight={700} accessibilityRole="header">
-                  Esta semana
-                </Text>
-                {suggestions.map((s) => (
-                  <SuggestionCard
-                    key={s.kind === 'weight' ? s.exerciseId : s.kind}
-                    suggestion={s}
-                    names={names}
-                    onAnswer={(suggestion, accepted) => change(() => answerSuggestion(db, plan, suggestion, accepted, now()))}
-                  />
-                ))}
-              </>
-            ) : (
-              <Text size={15} color={colors.textMuted}>
-                Nada a mudar esta semana. Continua a registar os treinos e o peso.
-              </Text>
-            )}
+            {suggestions.map((s) => (
+              <SuggestionCard
+                key={s.kind === 'weight' ? s.exerciseId : s.kind}
+                suggestion={s}
+                names={names}
+                onAnswer={(suggestion, accepted) =>
+                  change(async () => {
+                    await answerSuggestion(db, plan, suggestion, accepted, now());
+                    if (accepted && suggestion.kind === 'days') router.setParams({ tab: 'training' }); // it is a new plan
+                  })
+                }
+              />
+            ))}
           </View>
         )}
-        <View style={styles.tabs}>
-          <Segmented
-            label="Parte do plano"
-            options={[
-              ['training', 'Treino'],
-              ['nutrition', 'Nutrição'],
-            ]}
-            value={tab}
-            onChange={setTab}
-          />
-        </View>
-        {tab === 'training' ? <TrainingPart key={`${plan.id}-${training.variant}`} training={training} names={names} /> : <NutritionPart key={plan.id} nutrition={nutrition} />}
+        {tab === 'training' && <TrainingPart key={`${plan.id}-${training.variant}`} training={training} names={names} />}
+        {tab === 'nutrition' && <NutritionPart key={plan.id} nutrition={nutrition} />}
         {current && tab === 'training' && (
           <View style={styles.after}>
             {hasRoutines && (
@@ -191,7 +187,7 @@ export default function PlanScreen() {
 const styles = StyleSheet.create({
   loading: { flex: 1, backgroundColor: colors.sage },
   top: { marginTop: 6, gap: 6 },
-  week: { gap: 8, marginBottom: 20 },
+  week: { gap: 8 },
   tabs: { alignItems: 'flex-start', marginBottom: 16 },
   after: { gap: 16, marginTop: 16 },
 });

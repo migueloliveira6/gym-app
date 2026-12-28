@@ -23,16 +23,16 @@ import { useFocusData } from '@/ui/useFocusData';
 
 type Routine = RoutineSummary & { /** Lisbon day it was last done. */ lastDone: string | null };
 
-/** How many things the coach suggests this week; null without a plan. */
-async function loadCoach(db: Db, now: string): Promise<number | null> {
+/** The routines of the coach's plan, and how many things it suggests this week; null without a plan. */
+async function loadCoach(db: Db, now: string) {
   const plan = await latestCoachPlan(db);
-  return plan && (await weekSuggestions(db, plan, now)).length;
+  return plan && { routineIds: plan.training.routineIds, suggestions: (await weekSuggestions(db, plan, now)).length };
 }
 
 async function loadHome(db: Db) {
   const now = new Date().toISOString();
   const today = toLisbonDate(now);
-  const [days, latest, routines, lastDone, suggestions] = await Promise.all([
+  const [days, latest, routines, lastDone, coach] = await Promise.all([
     trainingDays(db, gridStart(today)),
     listWorkouts(db, { limit: 1 }),
     listRoutines(db),
@@ -40,9 +40,11 @@ async function loadHome(db: Db) {
     loadCoach(db, now),
   ]);
   const withDate = routines.map((r): Routine => ({ ...r, lastDone: lastDone[r.id] ? toLisbonDate(lastDone[r.id]) : null }));
-  // Longest without training first; the ones never done go last. Ties stay in alphabetical order.
-  withDate.sort((a, b) => (a.lastDone ?? '9').localeCompare(b.lastDone ?? '9'));
-  return { today, days, firstUse: latest.length === 0, routines: withDate, suggestions };
+  // Longest without training first. The ones never done go last, but a new day of the coach's plan goes first.
+  // Ties stay in alphabetical order.
+  const order = (r: Routine) => r.lastDone ?? (coach?.routineIds.includes(r.id) ? '0' : '9');
+  withDate.sort((a, b) => order(a).localeCompare(order(b)));
+  return { today, days, firstUse: latest.length === 0, routines: withDate, suggestions: coach?.suggestions ?? null };
 }
 
 export default function HomeScreen() {
@@ -172,7 +174,7 @@ function CoachRow({ suggestions }: { suggestions: number | null }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Treinador, ${text}`}
-      onPress={() => router.push('/coach/current')}
+      onPress={() => router.push(suggestions ? '/coach/current?tab=week' : '/coach/current')}
       style={({ pressed }) => [styles.coach, pressed && styles.pressed]}
     >
       <View style={styles.rowText}>

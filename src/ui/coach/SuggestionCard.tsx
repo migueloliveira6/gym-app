@@ -29,7 +29,7 @@ export function SuggestionCard({ suggestion, names, onAnswer }: { suggestion: Su
       <Text size={18} weight={700}>
         {title}
       </Text>
-      <Text size={15} color={colors.activeMuted}>
+      <Text size={15} color={colors.textMuted}>
         {suggestion.why}
       </Text>
       <View style={styles.buttons}>
@@ -47,7 +47,7 @@ export function SuggestionCard({ suggestion, names, onAnswer }: { suggestion: Su
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 20, backgroundColor: colors.active, padding: 18, gap: 6 },
+  card: { borderRadius: 20, backgroundColor: colors.card, padding: 18, gap: 6 },
   buttons: { flexDirection: 'row', gap: 8, marginTop: 8 },
   button: { flexGrow: 1 },
 });

@@ -128,6 +128,14 @@ test('the routines: one a day, with the plan in them, next to the ones that were
   expect(await latestCoachPlan(db)).toEqual(plan);
 });
 
+test('another set of routines gets a number, so no two days have the same name', async () => {
+  const plan = await createPlan(db, answers(), NOW);
+  for (let i = 0; i < 3; i++) await createRoutines(db, plan);
+  const names = (await listRoutines(db)).map((r) => r.name);
+  expect(names.filter((n) => n.includes('Dia A')).sort()).toEqual(['Treinador 2: Dia A · Superior', 'Treinador 3: Dia A · Superior', 'Treinador: Dia A · Superior']);
+  expect(new Set(names).size).toBe(12);
+});
+
 describe('the week', () => {
   const benched = (day: number, kg: number, reps: number) => logWorkout(db, at(day), [[BENCH, [[40, 12, { warmup: true }], [kg, reps], [kg, reps], [kg, reps]]]]);
 

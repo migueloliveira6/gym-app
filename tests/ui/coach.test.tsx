@@ -20,7 +20,7 @@ import PlansScreen from '../../app/coach/plans';
 import QuestionsScreen from '../../app/coach/questions';
 import SettingsScreen from '../../app/settings';
 import { INPUTS } from '../helpers/coachPlan';
-import { BENCH, daysAgo, logWorkout } from '../helpers/fixtures';
+import { BENCH, daysAgo, logWorkout, trainRoutine } from '../helpers/fixtures';
 import { createMemoryDb } from '../helpers/memoryDb';
 
 const ROUTES = { index: HomeScreen, 'coach/[id]': PlanScreen, 'coach/plans': PlansScreen, 'coach/questions': QuestionsScreen, settings: SettingsScreen };
@@ -133,7 +133,7 @@ describe('the plan', () => {
     await logWorkout(db, daysAgo(5), [[BENCH, [[100, 1]]]]);
     await makePlan(db);
     await open(db, '/coach/current');
-    expect(await screen.findByText('4 dias por semana, 60 min')).toBeTruthy();
+    expect(await screen.findByText('4\u00a0dias por semana, 60\u00a0min')).toBeTruthy();
     const bench = screen.getByRole('button', { name: /^Barbell Bench Press - Medium Grip/ });
     expect(bench).toHaveTextContent(/3 séries de 6 a 10 reps, 2:00 de descanso/);
     expect(bench).toHaveTextContent(/72,5 kg/);
@@ -199,6 +199,17 @@ describe('the plan', () => {
     expect(await screen.findByRole('button', { name: 'Criar rotinas' })).toBeTruthy();
   });
 
+  test('in Início the days of the plan not done yet come first, so after day A it is day B', async () => {
+    const db = await newDb();
+    const old = await createRoutine(db, { name: 'A minha', items: [{ exerciseId: BENCH, targetSets: 1, targetReps: 5, restSeconds: 60 }] });
+    const { training } = await createRoutines(db, await makePlan(db, { days: 2 }, 5));
+    await trainRoutine(db, old, daysAgo(9));
+    await trainRoutine(db, training.routineIds[0], daysAgo(1));
+    await open(db, '/');
+    const starts = await screen.findAllByRole('button', { name: /^Iniciar / });
+    expect(starts.map((b) => b.props.accessibilityLabel.replace('Iniciar ', ''))).toEqual(['Treinador: Dia B · Corpo inteiro', 'A minha', 'Treinador: Dia A · Corpo inteiro']);
+  });
+
   test('"Variar exercícios" shows the next ones', async () => {
     const db = await newDb();
     await makePlan(db);
@@ -231,20 +242,58 @@ describe('the suggestions of the week', () => {
     ['Rejeitar', 60],
   ])('%s: only then does the plan change, and the suggestion goes away', async (answer, kg) => {
     const db = await readyToGoUp();
-    await open(db, '/coach/current');
-    await screen.findByText('Barbell Bench Press - Medium Grip: de 60 para 62,5 kg');
+    await open(db, '/');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Treinador, 1 sugestão para esta semana' }));
+    expect(await screen.findByText('1 sugestão')).toBeTruthy(); // opens where there is something to answer
+    expect(screen.getByText('Barbell Bench Press - Medium Grip: de 60 para 62,5 kg')).toBeTruthy();
     expect(screen.getByText(/^Chegaste às 10 repetições/)).toBeTruthy();
     expect(await benchWeight(db)).toBeNull();
     await press(new RegExp(`^${answer}`));
     await waitFor(async () => expect(await benchWeight(db)).toBe(kg));
     await waitFor(() => expect(screen.queryByText(/^Chegaste às 10 repetições/)).toBeNull());
-    expect(screen.getByText(/^Nada a mudar esta semana/)).toBeTruthy();
+    expect(screen.getByText('Nada a mudar')).toBeTruthy();
+    await press('Treino');
+    if (answer === 'Aceitar') expect(screen.getByText('62,5 kg')).toBeTruthy();
+  });
+
+  test('a new plan opens on the training, even with calories left to answer from before', async () => {
+    const db = await newDb();
+    for (const [day, kg] of [[16, 80], [15, 80], [2, 82], [1, 82]]) await setBodyweight(db, toLisbonDate(daysAgo(day)), kg);
+    await makePlan(db, { goal: 'maintain' }, 20);
+    await open(db, '/coach/current?tab=week');
+    await screen.findByText(/^Descer para/);
+    await press('Mais opções');
+    await press('Responder outra vez');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Criar plano' }));
+    expect(await screen.findByRole('button', { name: 'Criar rotinas' })).toBeTruthy();
+    expect(await listCoachPlans(db)).toHaveLength(2);
+    await press('Semana');
+    expect(screen.getByText(/^Descer para/)).toBeTruthy();
+  });
+
+  test('accepting fewer days shows the new plan', async () => {
+    const db = await newDb();
+    await makePlan(db, { days: 4 }, 25);
+    await setBodyweight(db, toLisbonDate(daysAgo(1)), 80);
+    await open(db, '/coach/current?tab=week');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Aceitar: Passar para 2 dias por semana' }));
+    expect(await screen.findByText(/^2 dias por semana/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Criar rotinas' })).toBeTruthy();
+  });
+
+  test('with nothing to answer it opens on the training, and the week says so', async () => {
+    const db = await newDb();
+    await makePlan(db);
+    await open(db, '/coach/current');
+    expect(await screen.findByText('4\u00a0dias por semana, 60\u00a0min')).toBeTruthy();
+    await press('Semana');
+    expect(screen.getByText('Nada a mudar')).toBeTruthy();
   });
 
   test('without weigh-ins it asks for one, with the way there', async () => {
     const db = await newDb();
     await makePlan(db, {}, 10);
-    await open(db, '/coach/current');
+    await open(db, '/coach/current?tab=week');
     await screen.findByText('Pesa-te esta semana');
     expect(screen.queryByRole('button', { name: /^Aceitar/ })).toBeNull();
     await press('Registar peso');
@@ -267,7 +316,7 @@ describe('the plans before', () => {
     await fireEvent.press(await screen.findByRole('button', { name: /Ganhar força, 2 dias/ }));
     expect(await screen.findByRole('button', { name: /^Dia A · Como era/ })).toBeTruthy();
     for (const name of ['Criar rotinas', 'Variar exercícios']) expect(screen.queryByRole('button', { name })).toBeNull();
-    expect(screen.queryByText(/esta semana/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Semana' })).toBeNull();
 
     await press('Mais opções');
     await press('Apagar plano');

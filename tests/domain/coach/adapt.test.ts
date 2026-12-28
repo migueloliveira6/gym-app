@@ -69,6 +69,17 @@ describe('double progression', () => {
     expect(only(maintain(), bench(session('18', 100, [5, 4, 4]), session('11', 100, [5, 5, 4])))).toMatchObject({ fromKg: 100, toKg: 90 });
   });
 
+  test.each([
+    ['every set', [5, 4, 4]],
+    ['some set', [7, 6, 5]],
+  ])('%s under the minimum: never more than 10 %% less, nor less than 5 %%, when the plates allow it', (_, reps) => {
+    for (let kg = 25; kg <= 200; kg += 2.5) {
+      const { toKg } = only(maintain(), bench(session('18', kg, reps), session('11', kg, reps))) as Extract<Suggestion, { kind: 'weight' }>;
+      const cut = Math.round((1 - toKg / kg) * 1000) / 10;
+      expect([kg, toKg, cut >= 5 && cut <= 10]).toEqual([kg, toKg, true]);
+    }
+  });
+
   test('a small weight goes down one step, and never to nothing', () => {
     const flyes = (kg: number) => log({ sessions: { [FLYES]: [session('18', kg, [8, 8]), session('11', kg, [8, 7])] } });
     expect(only(maintain(), flyes(5))).toMatchObject({ fromKg: 5, toKg: 4 });
