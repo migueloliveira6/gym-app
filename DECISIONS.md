@@ -285,6 +285,42 @@ O plano está em `docs/superpowers/plans/2026-12-26-melhorias-do-teste.md`. Não
   - Num Chrome à parte, com o build de produção: as 873 fotografias ficaram guardadas e, com o servidor desligado, a app e as fotografias abriram.
 - **O que não foi verificado:** num telemóvel a sério, e a app Android a correr (só o bundle compila).
 
+## Tarefa 15: Treinador (27-12-2026)
+
+O pedido está resumido aqui; as regras e os números estão em `docs/treinador.md`, uma página para afinar sem ler o código.
+
+- **Exceção ao âmbito: nutrição.** O `PLAN.md` exclui-a. Passa a existir, só nesta secção.
+- **TypeScript.** É a única linguagem que corre igual no Android, na web e nos testes, sem rede e sem dependências novas. Python obrigaria a um servidor ou a um interpretador dentro da app.
+- **Escolhido por ti:** a entrada é um cartão no Início, por baixo das rotinas, com o número de sugestões da semana; e os pesos do Treinador aparecem já preenchidos no treino.
+- **Dados.** Migração 2, tabela `coach_plans`. O backup continua na versão 1: uma cópia antiga, sem a tabela, importa-se com zero planos.
+- **As respostas** não têm tabela própria: são as do último plano (`inputs_json`). A experiência sugerida sai do rank geral (até Bronze iniciante, Prata intermédio, Ouro ou mais avançado) e os dias da média das últimas 4 semanas.
+- **Sexo e peso são obrigatórios.** Sem eles não há contas; o questionário diz o que falta e abre as definições.
+- **Um plano muda no sítio** ao aceitar pesos ou calorias e ao variar exercícios. Só o questionário e "passar para menos dias" criam um plano novo; o anterior fica em "Planos anteriores", só para ler.
+- **Pesos no treino.** Só nas rotinas do plano, e só até o exercício voltar a ser feito: depois manda outra vez o que levantaste. Nada se grava sem ✓. As reps sugeridas são o topo da zona.
+- **Rotinas.** As de um plano anterior nunca são apagadas nem alteradas. As novas levam então um número ("Treinador 2: Dia A · Superior"). No Início, os dias do plano ainda não feitos vêm primeiro, para o Dia B aparecer depois do Dia A; as outras rotinas nunca feitas continuam no fim.
+- **Separador "Semana".** As sugestões ficam ao lado de Treino e Nutrição, porque seis cartões por cima empurravam o plano para fora do ecrã. O cartão do Início abre logo esse separador quando há sugestões.
+- **Rejeitar também conta:** rejeitar um peso fixa o atual e só volta a sugerir com 2 treinos novos, para não insistir.
+- **Exercícios por vaga** (`slots.ts`), por ordem:
+  - Agachamento, dobradiça de anca, empurrar e puxar na horizontal e por cima da cabeça: primeiro o exercício com barra ou máquina que deixa subir o peso aos poucos, que é o que a progressão dupla precisa, e onde já há 1RM e rank. Depois halteres e máquinas mais estáveis, que servem quando se poupa uma zona.
+  - Inclinado e uma perna: primeiro halteres, para variar do dia da barra.
+  - Isolamentos: primeiro cabo ou máquina, fáceis de carregar já cansado.
+  - Peso corporal: só entra num ginásio nas elevações e nos abdominais. Os que não têm peso para subir têm a sua zona de reps (agachamentos 15 a 25, elevações 4 a 8).
+  - **As zonas que cada exercício carrega são uma classificação minha**, pelo movimento. Não são da base de exercícios nem conselho médico.
+  - Ficaram de fora as flexões em pino, difíceis demais para uma sugestão automática. Por isso, só com peso corporal não há exercício próprio para ombros, bíceps e gémeos, e o plano di-lo.
+  - Em casa com halteres não se assume banco nem barra.
+- **Semana de corpo inteiro como recurso.** Só com peso corporal, um dia "Puxar" ficaria com um exercício. Quando um dia da divisão tem menos de 3 vagas possíveis, todos passam a corpo inteiro e o plano explica porquê.
+- **Alimentos** (`assets/foods.json`, 77):
+  - Valores por 100 g copiados da USDA FoodData Central, SR Legacy (versão de abril de 2018, descarregada a 27-12-2026 de `fdc.nal.usda.gov`). São de domínio público (CC0 1.0). Citação pedida: U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, 2019. fdc.nal.usda.gov.
+  - Cada alimento guarda o `fdcId`, para se poder conferir. São médias americanas: uma marca portuguesa pode ser diferente.
+  - Os nomes em português, as etiquetas (vegano, lactose, glúten) e a porção máxima são meus. Com restrição de lactose ou glúten, o plano lembra que se deve ver o rótulo.
+- **Proteína a perder gordura:** 2 g por kg e não 2,2. Com 2,2, algumas dietas muito restritas não fechavam as contas.
+- **O que foi verificado:**
+  - Testes, incluindo todas as combinações de equipamento, zonas a evitar e dias, e as dietas em várias calorias e números de refeições.
+  - No browser, a 360 × 640 e 390 × 844, com um mês de treinos de exemplo: questionário, plano, rotinas, treino com os pesos do Treinador, sugestões e planos anteriores.
+  - Num Chrome à parte, com o build de produção e o servidor desligado: do questionário às rotinas, num telemóvel sem dados. O plano apareceu em 49 ms.
+  - O bundle Android compila.
+- **O que não foi verificado:** num telemóvel a sério, e a app Android a correr. As regras seguem valores comuns em guias de treino e nutrição, mas nenhum profissional as reviu.
+
 ## Ideias
 
 (Ideias fora do âmbito da v1 ficam aqui, não no código.)
@@ -296,3 +332,6 @@ O plano está em `docs/superpowers/plans/2026-12-26-melhorias-do-teste.md`. Não
 - No Safari do iPhone, o teclado tapa os campos no fundo do ecrã em vez de empurrar a página: usar o `visualViewport`. Não dá para testar aqui.
 - Dar rank às elevações e fundos com peso extra, somando o peso corporal.
 - Instruções escritas de cada exercício. A fonte só as tem em inglês.
+- Treinador: subir repetições nos exercícios só com o corpo (hoje as sugestões são só de peso).
+- Treinador: "Variar refeições", como já há para os exercícios.
+- Treinador: mostrar as séries por músculo de cada semana.

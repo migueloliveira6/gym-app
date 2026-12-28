@@ -31,7 +31,7 @@ App pessoal para registar treinos de ginásio em Android. Funciona sem internet 
 
 Em **Definições** (botão no Início ou nos Ranks), na secção "Cópia de segurança":
 
-- **Exportar cópia (JSON):** guarda tudo, incluindo treinos, rotinas, exercícios criados por ti, peso corporal e definições. Abre a janela de partilha do Android: guarda o ficheiro no Google Drive ou em Ficheiros, ou envia-o para ti próprio.
+- **Exportar cópia (JSON):** guarda tudo, incluindo treinos, rotinas, exercícios criados por ti, planos do Treinador, peso corporal e definições. Abre a janela de partilha do Android: guarda o ficheiro no Google Drive ou em Ficheiros, ou envia-o para ti próprio.
 - **Importar cópia:** escolhe um ficheiro exportado antes. A app avisa que **substitui todos os dados** pelos da cópia e só avança se confirmares. Um ficheiro inválido é recusado sem alterar nada.
 - **Exportar CSV:** as séries de todos os treinos, para abrir numa folha de cálculo. Não serve para importar.
 

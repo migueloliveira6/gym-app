@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-`PLAN.md` (in European Portuguese) is the full spec for a personal, offline, single-user Android gym-logging app (Liftoff-style), built as Expo SDK 58 + TypeScript + SQLite. It is the source of truth: its function signatures are contracts between tasks and must not be renamed. `DECISIONS.md` records every choice the plan left open; read it before changing anything it covers. All 14 tasks are done and merged into `main`, which is pushed to GitHub (`origin`, public repo). Pushes to `main` deploy the web version once the repo is linked to Vercel.
+`PLAN.md` (in European Portuguese) is the full spec for a personal, offline, single-user Android gym-logging app (Liftoff-style), built as Expo SDK 58 + TypeScript + SQLite. It is the source of truth: its function signatures are contracts between tasks and must not be renamed. `DECISIONS.md` records every choice the plan left open; read it before changing anything it covers. Task 15, the coach ("Treinador"), was asked for later and is not in the plan: see its section in `DECISIONS.md`. The plan's 14 tasks are done and merged into `main`, which is pushed to GitHub (`origin`, public repo). Pushes to `main` deploy the web version once the repo is linked to Vercel.
 
 ## How to work here
 
@@ -38,6 +38,7 @@ npm run build:web             # web build for Vercel: expo export -p web + scrip
 ## Architecture
 
 - **`src/domain/`**: pure TypeScript, **no `react-native` imports**. e1RM (Epley, `r <= 12`, else `null`; rounded to 0.1 kg), volume, PR detection, rank standards/scoring (`exerciseStandards.ts` gives every weighted exercise a rank: nearest main lift × factor), `parseDecimal` (accepts `,` and `.`), `toLisbonDate`. `workoutFlow.ts` decides which exercise and set the workout screen shows, and the suggested values.
+- **`src/domain/coach/`** (the "Treinador"): a rule engine with no network and no randomness. `training.ts` + `slots.ts` build the week, `nutrition.ts` + `meals.ts` the meals, `adapt.ts` the weekly suggestions; these are pure. `coach.ts` is the only one that touches the database. The rules and numbers are explained in `docs/treinador.md`: change both together, and raise `ENGINE_VERSION`. Old plans are shown as they were saved, never recalculated. Food values in `assets/foods.json` are copied from USDA FoodData Central: never invent them.
 - **`src/db/`**: `Db` interface (`run/all/get/transaction`) with an `expo-sqlite` adapter; hand-written SQL; migrations via `PRAGMA user_version`; foreign keys on. Repositories in `src/db/repos/` take a `Db` as their first argument. Tests use `better-sqlite3` in-memory behind the same interface (`tests/helpers/memoryDb.ts` → `createMemoryDb()`). The web app (Task 14) uses `createWebDb()` in `src/db/webDb.ts` (sql.js, saved whole to IndexedDB after each write) behind the same interface; repos and migrations must not change.
 - **`src/state/activeWorkout.ts`**: zustand is only a cache. Every mutation writes to SQLite **before** updating the store, so a killed app resumes exactly via `getActiveWorkout`. Only `chosen` (what the person went to look at) is memory-only. The end-of-workout screen computes its ranks itself (`workoutRanks`).
 - **`src/services/`**: `restTimer.ts` stores an absolute `endsAt` (ms epoch) in `settings.rest_ends_at` plus a local notification, never a decrementing counter. `backup.ts` handles JSON backup (v1, import is all-or-nothing in one transaction) and CSV.
@@ -49,7 +50,7 @@ npm run build:web             # web build for Vercel: expo export -p web + scrip
 
 ## Data invariants
 
-- 8 tables (see PLAN.md "Modelo de dados"). UUID text ids generated in the app. Dates are ISO 8601 UTC in the DB, shown in `Europe/Lisbon`. Weights in kg as `REAL`, reps as integers.
+- 9 tables (see PLAN.md "Modelo de dados", plus `coach_plans`). UUID text ids generated in the app. Dates are ISO 8601 UTC in the DB, shown in `Europe/Lisbon`. Weights in kg as `REAL`, reps as integers.
 - PRs and ranks are **never stored**: always computed from sets, so editing or deleting history corrects them automatically.
 - A **valid** set: `completed_at` set, `is_warmup = 0`, `reps >= 1`, `weight_kg > 0`.
 - Only one active workout (`ended_at IS NULL`), enforced by a partial unique index.
