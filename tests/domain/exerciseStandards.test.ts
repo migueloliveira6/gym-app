@@ -14,6 +14,7 @@ describe('exerciseInfo', () => {
   test('what the source says about an exercise', () => {
     expect(exerciseInfo('Barbell_Bench_Press_-_Medium_Grip')).toEqual({
       secondaryMuscles: ['shoulders', 'triceps'],
+      equipment: 'barbell',
       mechanic: 'compound',
       category: 'strength',
     });

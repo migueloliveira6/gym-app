@@ -4,8 +4,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Db } from '@/db/Db';
 import { useDb } from '@/db/DbContext';
+import { latestCoachPlan } from '@/db/repos/coachPlans';
 import { lastDoneByRoutine, listWorkouts, trainingDays } from '@/db/repos/history';
 import { listRoutines, type RoutineSummary } from '@/db/repos/routines';
+import { weekSuggestions } from '@/domain/coach/coach';
 import { toLisbonDate } from '@/domain/dates';
 import { daysAgoLabel, daysBetween, gridStart, weekGrid } from '@/domain/trainingDays';
 import { prepareRestNotifications } from '@/services/restTimer';
@@ -21,18 +23,26 @@ import { useFocusData } from '@/ui/useFocusData';
 
 type Routine = RoutineSummary & { /** Lisbon day it was last done. */ lastDone: string | null };
 
+/** How many things the coach suggests this week; null without a plan. */
+async function loadCoach(db: Db, now: string): Promise<number | null> {
+  const plan = await latestCoachPlan(db);
+  return plan && (await weekSuggestions(db, plan, now)).length;
+}
+
 async function loadHome(db: Db) {
-  const today = toLisbonDate(new Date().toISOString());
-  const [days, latest, routines, lastDone] = await Promise.all([
+  const now = new Date().toISOString();
+  const today = toLisbonDate(now);
+  const [days, latest, routines, lastDone, suggestions] = await Promise.all([
     trainingDays(db, gridStart(today)),
     listWorkouts(db, { limit: 1 }),
     listRoutines(db),
     lastDoneByRoutine(db),
+    loadCoach(db, now),
   ]);
   const withDate = routines.map((r): Routine => ({ ...r, lastDone: lastDone[r.id] ? toLisbonDate(lastDone[r.id]) : null }));
   // Longest without training first; the ones never done go last. Ties stay in alphabetical order.
   withDate.sort((a, b) => (a.lastDone ?? '9').localeCompare(b.lastDone ?? '9'));
-  return { today, days, firstUse: latest.length === 0, routines: withDate };
+  return { today, days, firstUse: latest.length === 0, routines: withDate, suggestions };
 }
 
 export default function HomeScreen() {
@@ -94,6 +104,7 @@ export default function HomeScreen() {
           </View>
         </>
       )}
+      {data && <CoachRow suggestions={data.suggestions} />}
     </HalvesScroll>
   );
 }
@@ -150,6 +161,33 @@ function RoutineRow({ routine, today, next, onStart }: { routine: Routine; today
   );
 }
 
+function CoachRow({ suggestions }: { suggestions: number | null }) {
+  const text =
+    suggestions === null
+      ? 'Um plano de treino e de nutrição para ti'
+      : suggestions > 0
+        ? `${count(suggestions, 'sugestão', 'sugestões')} para esta semana`
+        : 'Nada a mudar esta semana';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Treinador, ${text}`}
+      onPress={() => router.push('/coach/current')}
+      style={({ pressed }) => [styles.coach, pressed && styles.pressed]}
+    >
+      <View style={styles.rowText}>
+        <Text size={18} weight={700}>
+          Treinador
+        </Text>
+        <Text size={14} weight={suggestions ? 700 : 500} color={suggestions ? colors.sage : colors.textMuted}>
+          {text}
+        </Text>
+      </View>
+      <Icon name="right" size={18} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   headline: { marginTop: 6, marginBottom: 18 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -10, marginBottom: 6 },
@@ -159,6 +197,7 @@ const styles = StyleSheet.create({
   rowNext: { backgroundColor: colors.active },
   rowMain: { flex: 1, minHeight: 66, paddingLeft: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
   rowText: { flex: 1 },
+  coach: { minHeight: 66, marginTop: 20, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, borderWidth: 1.5, borderColor: colors.outline },
   pressed: { opacity: 0.6 },
   explain: { marginTop: 6 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 20 },
